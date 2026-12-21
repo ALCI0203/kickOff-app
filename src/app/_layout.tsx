@@ -1,13 +1,53 @@
+import { useEffect } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { Provider } from "react-redux";
+
+import { setUnauthorizedHandler } from "../config/axios";
+import { colors, darkColors } from "../config/theme";
+import { clearSession, restoreSession } from "../modules/auth/services/session";
+import { store, useAppSelector } from "../store";
+
+function RootNavigator() {
+  const status = useAppSelector((state) => state.auth.status);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => void clearSession());
+    void restoreSession();
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  if (status === "checking") {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={colors.accent} />
+      </View>
+    );
+  }
+
+  const signedIn = status === "authenticated";
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="login" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   return (
-    <>
+    <Provider store={store}>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-      </Stack>
-    </>
+      <RootNavigator />
+    </Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: darkColors.background },
+});

@@ -15,6 +15,16 @@ export const colors = {
   info: "#2563eb",
 } as const;
 
+// Pantallas de acceso: fondo verde oscuro, igual que en la web
+export const darkColors = {
+  background: "#18392b",
+  field: "#122c21",
+  border: "#8fb5a2",
+  text: "#ffffff",
+  textMuted: "#c6ddd1",
+  error: "#ffb4ab",
+} as const;
+
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
 export const fontSize = { small: 13, body: 16, subtitle: 18, title: 26 } as const;
