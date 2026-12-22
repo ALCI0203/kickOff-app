@@ -6,6 +6,7 @@ if (!API_BASE_URL) {
 
 const endpoints = {
   apiAuth: `${API_BASE_URL}/Auth`,
+  apiResetPassword: `${API_BASE_URL}/PasswordReset`,
 } as const;
 
 export default endpoints;

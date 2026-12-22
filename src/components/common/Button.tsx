@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 
 import { colors, fontSize, radius, spacing } from "../../config/theme";
@@ -7,6 +8,8 @@ interface ButtonProps {
   onPress: () => void;
   /** accent: solo sobre fondo oscuro */
   variant?: "primary" | "accent" | "danger";
+  /** Se muestra a la derecha del texto */
+  icon?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
 }
@@ -17,7 +20,14 @@ const VARIANTS = {
   danger: { background: colors.surface, border: colors.error, text: colors.error },
 } as const;
 
-export default function Button({ title, onPress, variant = "primary", loading = false, disabled = false }: ButtonProps) {
+export default function Button({
+  title,
+  onPress,
+  variant = "primary",
+  icon,
+  loading = false,
+  disabled = false,
+}: ButtonProps) {
   const palette = VARIANTS[variant];
   const blocked = disabled || loading;
 
@@ -37,7 +47,10 @@ export default function Button({ title, onPress, variant = "primary", loading = 
       {loading ? (
         <ActivityIndicator color={palette.text} />
       ) : (
-        <Text style={[styles.text, { color: palette.text }]}>{title}</Text>
+        <>
+          <Text style={[styles.text, { color: palette.text }]}>{title}</Text>
+          {icon}
+        </>
       )}
     </Pressable>
   );
@@ -45,9 +58,11 @@ export default function Button({ title, onPress, variant = "primary", loading = 
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 50,
+    minHeight: 54,
+    flexDirection: "row",
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

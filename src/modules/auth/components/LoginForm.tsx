@@ -1,25 +1,28 @@
-import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { Pressable, StyleSheet, Text, type TextInput } from "react-native";
 
 import Button from "../../../components/common/Button";
-import { darkColors, fontSize, radius, spacing } from "../../../config/theme";
+import { darkColors, fontSize } from "../../../config/theme";
 import { toApiError } from "../../../utils/errorAxios";
 import { useSlowNotice } from "../hooks/useSlowNotice";
 import type { oAuthIn, oListInit } from "../interfaces/Auth.interfaces";
 import { getListLeagueService } from "../services/auth.services";
+import AuthField from "./AuthField";
+import { ArrowRightIcon, EyeIcon, LockIcon, MailIcon } from "./AuthIcons";
 import AuthLayout from "./AuthLayout";
 
 interface LoginFormProps {
   onSuccess: (credentials: oAuthIn, leagues: oListInit[]) => void;
+  onForgotPassword: () => void;
 }
 
-export default function LoginForm({ onSuccess }: LoginFormProps) {
+export default function LoginForm({ onSuccess, onForgotPassword }: LoginFormProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const slow = useSlowNotice(submitting);
 
   async function handleSubmit() {
@@ -28,11 +31,14 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
       setError("Ingresa tu usuario y tu contraseña.");
       return;
     }
+
     setError("");
     setSubmitting(true);
     try {
       const credentials = { username: username.trim(), password };
       const leagues = await getListLeagueService(credentials);
+          console.log('aaaaaaaaaaaa');
+              console.log(leagues)
       if (!Array.isArray(leagues) || leagues.length === 0) {
         setError("Tu cuenta no tiene ligas disponibles. Contacta al administrador.");
         return;
@@ -47,51 +53,48 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
   }
 
   return (
-    <AuthLayout title="KickOff" description="Ingresa para registrar tus partidos.">
-      <View style={styles.field}>
-        <Text style={styles.label}>Usuario</Text>
-        <TextInput
-          style={styles.input}
-          value={username}
-          onChangeText={setUsername}
-          editable={!submitting}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="username"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          accessibilityLabel="Usuario"
-        />
-      </View>
+    <AuthLayout showBrand title="¡Bienvenido a tu Liga!" description="Inicia sesión en tu cuenta">
+      <AuthField
+        label="Correo electrónico o usuario"
+        icon={<MailIcon />}
+        placeholder="ejemplo@correo.com"
+        value={username}
+        onChangeText={setUsername}
+        editable={!submitting}
+        autoComplete="username"
+        keyboardType="email-address"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
 
-      <View style={styles.field}>
-        <Text style={styles.label}>Contraseña</Text>
-        <View style={styles.passwordRow}>
-          <TextInput
-            ref={passwordRef}
-            style={styles.passwordInput}
-            value={password}
-            onChangeText={setPassword}
-            editable={!submitting}
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="current-password"
-            returnKeyType="go"
-            onSubmitEditing={handleSubmit}
-            accessibilityLabel="Contraseña"
-          />
+      <AuthField
+        ref={passwordRef}
+        label="Contraseña"
+        icon={<LockIcon />}
+        placeholder="Ingresa tu contraseña"
+        value={password}
+        onChangeText={setPassword}
+        editable={!submitting}
+        secureTextEntry={!showPassword}
+        autoComplete="current-password"
+        returnKeyType="go"
+        onSubmitEditing={handleSubmit}
+        action={
           <Pressable
             style={styles.toggle}
             onPress={() => setShowPassword((visible) => !visible)}
             accessibilityRole="button"
             accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
           >
-            <Text style={styles.toggleText}>{showPassword ? "Ocultar" : "Mostrar"}</Text>
+            <EyeIcon crossed={showPassword} />
           </Pressable>
-        </View>
-      </View>
+        }
+      />
+
+      <Pressable style={styles.forgot} onPress={onForgotPassword} disabled={submitting} accessibilityRole="button">
+        <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
+      </Pressable>
 
       {error ? (
         <Text style={styles.error} accessibilityRole="alert">
@@ -99,7 +102,13 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
         </Text>
       ) : null}
 
-      <Button title="Continuar" variant="accent" onPress={handleSubmit} loading={submitting} />
+      <Button
+        title="Iniciar sesión"
+        variant="accent"
+        icon={<ArrowRightIcon />}
+        onPress={handleSubmit}
+        loading={submitting}
+      />
 
       {slow ? (
         <Text style={styles.notice}>Conectando con el servidor… La primera vez puede tardar cerca de un minuto.</Text>
@@ -109,35 +118,9 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
 }
 
 const styles = StyleSheet.create({
-  field: { gap: spacing.sm },
-  label: { fontSize: fontSize.body, fontWeight: "600", color: darkColors.textMuted },
-  input: {
-    minHeight: 50,
-    paddingHorizontal: spacing.md,
-    fontSize: fontSize.body,
-    color: darkColors.text,
-    backgroundColor: darkColors.field,
-    borderWidth: 1,
-    borderColor: darkColors.border,
-    borderRadius: radius.md,
-  },
-  passwordRow: {
-    flexDirection: "row",
-    backgroundColor: darkColors.field,
-    borderWidth: 1,
-    borderColor: darkColors.border,
-    borderRadius: radius.md,
-  },
-  passwordInput: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-    fontSize: fontSize.body,
-    color: darkColors.text,
-  },
-  toggle: { minHeight: 48, paddingHorizontal: spacing.md, justifyContent: "center" },
-  toggleText: { fontSize: fontSize.small, fontWeight: "600", color: darkColors.textMuted },
+  toggle: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  forgot: { alignSelf: "flex-end", minHeight: 44, justifyContent: "center" },
+  forgotText: { fontSize: fontSize.body, fontWeight: "700", color: darkColors.text },
   error: { fontSize: fontSize.body, color: darkColors.error },
   notice: { fontSize: fontSize.small, color: darkColors.textMuted, textAlign: "center" },
 });

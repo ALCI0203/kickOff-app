@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text } from "react-native";
 
 import Button from "../../../components/common/Button";
@@ -8,6 +7,7 @@ import { toApiError } from "../../../utils/errorAxios";
 import { useSlowNotice } from "../hooks/useSlowNotice";
 import type { oAuthIn, oListInit } from "../interfaces/Auth.interfaces";
 import { signIn } from "../services/session";
+import { ArrowRightIcon } from "./AuthIcons";
 import AuthLayout from "./AuthLayout";
 import SelectField from "./SelectField";
 
@@ -45,11 +45,7 @@ export default function ChampionshipPicker({ credentials, leagues, onBack }: Cha
   }
 
   return (
-    <AuthLayout title="Elige tu campeonato" description="Verás los partidos de este campeonato.">
-      {league?.league_logo ? (
-        <Image source={league.league_logo} style={styles.logo} contentFit="contain" accessibilityLabel={`Logo de ${league.league.label}`} />
-      ) : null}
-
+    <AuthLayout title="Elige tu campeonato" description="Tu próxima jornada comienza aquí">
       <SelectField
         label="Liga"
         options={leagues.map((item) => item.league)}
@@ -93,7 +89,14 @@ export default function ChampionshipPicker({ credentials, leagues, onBack }: Cha
         </Text>
       ) : null}
 
-      <Button title="Ingresar" variant="accent" onPress={handleSubmit} loading={submitting} disabled={!championship} />
+      <Button
+        title="Ingresar"
+        variant="accent"
+        icon={<ArrowRightIcon />}
+        onPress={handleSubmit}
+        loading={submitting}
+        disabled={!championship}
+      />
 
       {slow ? <Text style={styles.notice}>Conectando con el servidor…</Text> : null}
 
@@ -105,9 +108,8 @@ export default function ChampionshipPicker({ credentials, leagues, onBack }: Cha
 }
 
 const styles = StyleSheet.create({
-  logo: { width: 88, height: 88, alignSelf: "center" },
   error: { fontSize: fontSize.body, color: darkColors.error },
   notice: { fontSize: fontSize.small, color: darkColors.textMuted, textAlign: "center" },
   back: { minHeight: 44, alignItems: "center", justifyContent: "center", padding: spacing.sm },
-  backText: { fontSize: fontSize.body, fontWeight: "600", color: darkColors.textMuted },
+  backText: { fontSize: fontSize.body, fontWeight: "700", color: darkColors.text },
 });
