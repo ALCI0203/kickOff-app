@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import Button from "../../../components/common/Button";
 import { colors, darkColors, fontSize, spacing } from "../../../config/theme";
 import { toApiError } from "../../../utils/errorAxios";
-import { useSlowNotice } from "../hooks/useSlowNotice";
+import { useSlowNotice } from "../../../hooks/useSlowNotice";
 import { sendResetEmailService } from "../services/passwordReset";
 import AuthField from "./AuthField";
 import { ArrowLeftIcon, ArrowRightIcon, MailIcon } from "./AuthIcons";

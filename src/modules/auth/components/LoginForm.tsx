@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, type TextInput } from "react-native";
 import Button from "../../../components/common/Button";
 import { darkColors, fontSize } from "../../../config/theme";
 import { toApiError } from "../../../utils/errorAxios";
-import { useSlowNotice } from "../hooks/useSlowNotice";
+import { useSlowNotice } from "../../../hooks/useSlowNotice";
 import type { oAuthIn, oListInit } from "../interfaces/Auth.interfaces";
 import { getListLeagueService } from "../services/auth.services";
 import AuthField from "./AuthField";
@@ -31,14 +31,11 @@ export default function LoginForm({ onSuccess, onForgotPassword }: LoginFormProp
       setError("Ingresa tu usuario y tu contraseña.");
       return;
     }
-
     setError("");
     setSubmitting(true);
     try {
       const credentials = { username: username.trim(), password };
       const leagues = await getListLeagueService(credentials);
-          console.log('aaaaaaaaaaaa');
-              console.log(leagues)
       if (!Array.isArray(leagues) || leagues.length === 0) {
         setError("Tu cuenta no tiene ligas disponibles. Contacta al administrador.");
         return;

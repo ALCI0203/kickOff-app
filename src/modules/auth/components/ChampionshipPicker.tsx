@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import Button from "../../../components/common/Button";
 import { darkColors, fontSize, spacing } from "../../../config/theme";
 import { toApiError } from "../../../utils/errorAxios";
-import { useSlowNotice } from "../hooks/useSlowNotice";
+import { useSlowNotice } from "../../../hooks/useSlowNotice";
 import type { oAuthIn, oListInit } from "../interfaces/Auth.interfaces";
 import { signIn } from "../services/session";
 import { ArrowRightIcon } from "./AuthIcons";

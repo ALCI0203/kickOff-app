@@ -31,6 +31,16 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="match/[id]"
+          options={{
+            headerShown: true,
+            title: "Partido",
+            headerTintColor: colors.primary,
+            headerTitleStyle: { color: colors.text },
+            headerStyle: { backgroundColor: colors.surface },
+          }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />

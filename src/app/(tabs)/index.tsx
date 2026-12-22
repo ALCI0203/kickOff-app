@@ -1,5 +1,5 @@
-import Screen from "../../components/common/Screen";
+import MatchesScreen from "../../modules/matches/components/MatchesScreen";
 
 export default function MatchesTab() {
-  return <Screen title="Partidos" description="Aquí verás los partidos que tienes asignados." />;
+  return <MatchesScreen />;
 }

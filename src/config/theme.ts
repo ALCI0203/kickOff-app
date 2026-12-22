@@ -13,6 +13,11 @@ export const colors = {
   warning: "#d98e04",
   error: "#cf3a3a",
   info: "#2563eb",
+  neutralSoft: "#eef1ef",
+  warningSoft: "#fdebc8",
+  warningSurface: "#fffaf0",
+  warningBorder: "#f1d39a",
+  warningText: "#7a4b00",
 } as const;
 
 // Pantallas de acceso: cancha verde, igual que en la web
