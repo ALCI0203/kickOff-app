@@ -1,9 +1,10 @@
 import { useCallback, useMemo } from "react";
-import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import EmptyState from "../../../components/common/EmptyState";
+import TopProgressBar from "../../../components/common/TopProgressBar";
 import dayjs from "../../../config/dayjs";
 import { colors, fontSize, spacing } from "../../../config/theme";
 import { useSlowNotice } from "../../../hooks/useSlowNotice";
@@ -14,6 +15,7 @@ import { useCalendarSelection } from "../hooks/useCalendarSelection";
 import type { CalendarFullDetails } from "../interfaces/Calendar.interfaces";
 import CalendarHeader from "./CalendarHeader";
 import MatchCard from "./MatchCard";
+import MatchesSkeleton from "./MatchesSkeleton";
 
 export default function MatchesScreen() {
   const router = useRouter();
@@ -37,12 +39,7 @@ export default function MatchesScreen() {
   const updated = calendar.updatedAt ? dayjs(calendar.updatedAt).format("HH:mm") : null;
 
   if (calendar.status === "loading" || calendar.status === "idle") {
-    return (
-      <SafeAreaView style={[styles.safe, styles.centered]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>{slow ? "Conectando con el servidor…" : "Cargando partidos…"}</Text>
-      </SafeAreaView>
-    );
+    return <MatchesSkeleton slow={slow} />;
   }
 
   if (calendar.status === "error") {
@@ -62,7 +59,9 @@ export default function MatchesScreen() {
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <CalendarHeader subtitle={subtitle} selection={selection} />
 
-      <SectionList
+      <View style={styles.listArea}>
+        <TopProgressBar visible={calendar.syncing} label="Actualizando partidos" />
+        <SectionList
         sections={sections}
         keyExtractor={(match) => match.calendar_id}
         renderItem={({ item }) => <MatchCard match={item} onPress={openMatch} />}
@@ -98,7 +97,8 @@ export default function MatchesScreen() {
             tintColor={colors.primary}
           />
         }
-      />
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -106,7 +106,7 @@ export default function MatchesScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   centered: { alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.lg },
-  loadingText: { fontSize: fontSize.body, color: colors.textMuted },
+  listArea: { flex: 1 },
   list: { padding: spacing.md, paddingBottom: spacing.xl },
   gap: { height: spacing.sm + 2 },
   day: { fontSize: fontSize.small, fontWeight: "700", letterSpacing: 1, color: colors.textMuted },

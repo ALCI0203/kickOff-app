@@ -1,11 +1,13 @@
 import { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Provider } from "react-redux";
 
+import LogoLoader from "../components/common/LogoLoader";
 import { setUnauthorizedHandler } from "../config/axios";
 import { colors, darkColors } from "../config/theme";
+import { useSlowNotice } from "../hooks/useSlowNotice";
 import { clearSession, restoreSession } from "../modules/auth/services/session";
 import { store, useAppSelector } from "../store";
 
@@ -19,6 +21,7 @@ const detailHeader = {
 
 function RootNavigator() {
   const status = useAppSelector((state) => state.auth.status);
+  const slow = useSlowNotice(status === "checking");
 
   useEffect(() => {
     setUnauthorizedHandler(() => void clearSession());
@@ -29,7 +32,10 @@ function RootNavigator() {
   if (status === "checking") {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color={colors.accent} />
+        <LogoLoader
+          delayMs={300}
+          message={slow ? "Conectando con el servidor… La primera vez puede tardar cerca de un minuto." : undefined}
+        />
       </View>
     );
   }

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import Button from "../../../components/common/Button";
 import { darkColors, fontSize, spacing } from "../../../config/theme";
 import { toApiError } from "../../../utils/errorAxios";
+import LogoLoader from "../../../components/common/LogoLoader";
 import { useSlowNotice } from "../../../hooks/useSlowNotice";
 import type { oAuthIn, oListInit } from "../interfaces/Auth.interfaces";
 import { signIn } from "../services/session";
@@ -98,7 +99,7 @@ export default function ChampionshipPicker({ credentials, leagues, onBack }: Cha
         disabled={!championship}
       />
 
-      {slow ? <Text style={styles.notice}>Conectando con el servidor…</Text> : null}
+      {slow ? <LogoLoader size={48} message="Conectando con el servidor…" /> : null}
 
       <Pressable style={styles.back} onPress={onBack} disabled={submitting} accessibilityRole="button">
         <Text style={styles.backText}>Usar otra cuenta</Text>
@@ -109,7 +110,6 @@ export default function ChampionshipPicker({ credentials, leagues, onBack }: Cha
 
 const styles = StyleSheet.create({
   error: { fontSize: fontSize.body, color: darkColors.error },
-  notice: { fontSize: fontSize.small, color: darkColors.textMuted, textAlign: "center" },
   back: { minHeight: 44, alignItems: "center", justifyContent: "center", padding: spacing.sm },
   backText: { fontSize: fontSize.body, fontWeight: "700", color: darkColors.text },
 });

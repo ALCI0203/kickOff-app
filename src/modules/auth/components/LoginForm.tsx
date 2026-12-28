@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, type TextInput } from "react-native";
 import Button from "../../../components/common/Button";
 import { darkColors, fontSize } from "../../../config/theme";
 import { toApiError } from "../../../utils/errorAxios";
+import LogoLoader from "../../../components/common/LogoLoader";
 import { useSlowNotice } from "../../../hooks/useSlowNotice";
 import type { oAuthIn, oListInit } from "../interfaces/Auth.interfaces";
 import { getListLeagueService } from "../services/auth.services";
@@ -107,9 +108,7 @@ export default function LoginForm({ onSuccess, onForgotPassword }: LoginFormProp
         loading={submitting}
       />
 
-      {slow ? (
-        <Text style={styles.notice}>Conectando con el servidor… La primera vez puede tardar cerca de un minuto.</Text>
-      ) : null}
+      {slow ? <LogoLoader size={48} message="Conectando con el servidor… La primera vez puede tardar cerca de un minuto." /> : null}
     </AuthLayout>
   );
 }
@@ -119,5 +118,4 @@ const styles = StyleSheet.create({
   forgot: { alignSelf: "flex-end", minHeight: 44, justifyContent: "center" },
   forgotText: { fontSize: fontSize.body, fontWeight: "700", color: darkColors.text },
   error: { fontSize: fontSize.body, color: darkColors.error },
-  notice: { fontSize: fontSize.small, color: darkColors.textMuted, textAlign: "center" },
 });

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 
 import Button from "../../../components/common/Button";
+import TopProgressBar from "../../../components/common/TopProgressBar";
 import dayjs from "../../../config/dayjs";
 import { colors, fontSize, radius, spacing } from "../../../config/theme";
 import { useSlowNotice } from "../../../hooks/useSlowNotice";
@@ -9,6 +10,7 @@ import TeamCrest from "../../matches/components/TeamCrest";
 import { MATCH_STATE } from "../../matches/domain/matchState";
 import type { TeamSheet } from "../domain/matchSheet";
 import { useMatchSheet } from "../hooks/useMatchSheet";
+import MatchSheetSkeleton from "./MatchSheetSkeleton";
 import SyncStatus from "./SyncStatus";
 
 interface MatchSheetSectionProps {
@@ -39,6 +41,17 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
         </View>
       );
     }
+    if (matchSheet.preparing) {
+      return (
+        <View style={styles.card} accessible accessibilityRole="progressbar" accessibilityLabel="Descargando jugadores">
+          <Text style={styles.title}>Planilla del partido</Text>
+          <MatchSheetSkeleton />
+          <Text style={styles.note}>
+            {slow ? "El servidor está despertando, puede tardar hasta un minuto…" : "Descargando jugadores…"}
+          </Text>
+        </View>
+      );
+    }
     return (
       <View style={styles.card}>
         <Text style={styles.title}>Planilla del partido</Text>
@@ -50,9 +63,7 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
         <Button
           title={state === MATCH_STATE.FINISHED ? "Ver planilla" : "Preparar partido"}
           onPress={matchSheet.prepare}
-          loading={matchSheet.preparing}
         />
-        {slow ? <Text style={styles.note}>El servidor está despertando, puede tardar hasta un minuto…</Text> : null}
         {matchSheet.prepareError ? <Text style={styles.error}>{matchSheet.prepareError}</Text> : null}
       </View>
     );
@@ -76,6 +87,7 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
 
   return (
     <View style={styles.card}>
+      <TopProgressBar visible={matchSheet.preparing} label="Actualizando jugadores" />
       <View style={styles.headRow}>
         <Text style={styles.title}>Planilla del partido</Text>
         <Text style={styles.ready}>Lista sin señal</Text>
@@ -127,6 +139,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+    overflow: "hidden",
   },
   headRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   title: { fontSize: fontSize.subtitle, fontWeight: "700", color: colors.text },
