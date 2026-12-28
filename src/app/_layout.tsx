@@ -9,6 +9,14 @@ import { colors, darkColors } from "../config/theme";
 import { clearSession, restoreSession } from "../modules/auth/services/session";
 import { store, useAppSelector } from "../store";
 
+/** Cabecera de las pantallas de detalle (con flecha para volver). */
+const detailHeader = {
+  headerShown: true,
+  headerTintColor: colors.primary,
+  headerTitleStyle: { color: colors.text },
+  headerStyle: { backgroundColor: colors.surface },
+};
+
 function RootNavigator() {
   const status = useAppSelector((state) => state.auth.status);
 
@@ -31,16 +39,8 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="match/[id]"
-          options={{
-            headerShown: true,
-            title: "Partido",
-            headerTintColor: colors.primary,
-            headerTitleStyle: { color: colors.text },
-            headerStyle: { backgroundColor: colors.surface },
-          }}
-        />
+        <Stack.Screen name="match/[id]" options={{ ...detailHeader, title: "Partido" }} />
+        <Stack.Screen name="lineup/[id]" options={{ ...detailHeader, title: "Alineación" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />

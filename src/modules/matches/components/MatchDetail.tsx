@@ -2,10 +2,11 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import EmptyState from "../../../components/common/EmptyState";
 import { colors, fontSize, radius, spacing } from "../../../config/theme";
-import { formatHour, formatLongDate, toDateKey } from "../domain/days";
-import { getRescheduleNote, showsScore } from "../domain/matchState";
-import { findMatchById } from "../domain/rounds";
 import { useAppSelector } from "../../../store";
+import MatchSheetSection from "../../matchSheet/components/MatchSheetSection";
+import { formatHour, formatLongDate, toDateKey } from "../domain/days";
+import { getRescheduleNote, isBye, showsScore } from "../domain/matchState";
+import { findMatchById } from "../domain/rounds";
 import StateBadge from "./StateBadge";
 import TeamCrest from "./TeamCrest";
 
@@ -57,9 +58,7 @@ export default function MatchDetail({ calendarId }: { calendarId: string }) {
         ))}
       </View>
 
-      <Text style={styles.soon}>
-        Aquí registrarás la alineación, los goles, las tarjetas y los cambios. Llega en el siguiente módulo.
-      </Text>
+      {!isBye(match) ? <MatchSheetSection calendarId={calendarId} calendarState={match.calendar_state} /> : null}
     </ScrollView>
   );
 }
@@ -84,5 +83,4 @@ const styles = StyleSheet.create({
   row: { alignSelf: "stretch", flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
   label: { fontSize: fontSize.body, color: colors.textMuted },
   value: { flexShrink: 1, fontSize: fontSize.body, fontWeight: "600", color: colors.text, textAlign: "right" },
-  soon: { fontSize: fontSize.small, color: colors.textMuted, textAlign: "center" },
 });
