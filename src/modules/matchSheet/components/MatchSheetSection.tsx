@@ -98,17 +98,34 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
         {teamLine(calendar.team_visit_name, calendar.team_logo_visit, matchSheet.visit)}
       </View>
 
-      <SyncStatus
-        sync={sheet.lineupSync}
-        sending={matchSheet.sending}
-        hasLineup={sheet.lineup.length > 0}
-        onRetry={matchSheet.sendLineup}
-      />
+      {matchSheet.isLive ? (
+        <SyncStatus
+          sync={sheet.eventsSync}
+          sending={matchSheet.sending}
+          hasLineup
+          labels={{ synced: "Planilla enviada", draft: "Hay cambios por enviar." }}
+          onRetry={() => void matchSheet.sync()}
+        />
+      ) : (
+        <SyncStatus
+          sync={sheet.lineupSync}
+          sending={matchSheet.sending}
+          hasLineup={sheet.lineup.length > 0}
+          onRetry={matchSheet.sendLineup}
+        />
+      )}
 
-      <Button
-        title={matchSheet.editable ? "Alineación" : "Ver alineación"}
-        onPress={() => router.push({ pathname: "/lineup/[id]", params: { id: calendarId } })}
-      />
+      {matchSheet.isLive || sheet.live ? (
+        <Button
+          title={matchSheet.isLive ? "Ir al partido en vivo" : "Ver planilla del partido"}
+          onPress={() => router.push({ pathname: "/live/[id]", params: { id: calendarId } })}
+        />
+      ) : (
+        <Button
+          title={matchSheet.editable ? "Alineación" : "Ver alineación"}
+          onPress={() => router.push({ pathname: "/lineup/[id]", params: { id: calendarId } })}
+        />
+      )}
 
       <View style={styles.footRow}>
         <Text style={styles.note}>Descargada {dayjs(sheet.preparedAt).format("D MMM, HH:mm")}</Text>
@@ -124,9 +141,7 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
       </View>
       {matchSheet.prepareError ? <Text style={styles.error}>{matchSheet.prepareError}</Text> : null}
 
-      {matchSheet.editable ? (
-        <Text style={styles.note}>El registro en vivo (goles, tarjetas y cambios) llega en el siguiente módulo.</Text>
-      ) : null}
+
     </View>
   );
 }

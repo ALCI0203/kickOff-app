@@ -10,15 +10,17 @@ interface SyncStatusProps {
   /** false: todavía no hay nadie en la alineación */
   hasLineup: boolean;
   onRetry?: () => void;
+  /** Textos propios (p. ej. para la planilla en vivo). */
+  labels?: { synced?: string; draft?: string };
 }
 
 /** Una línea que dice si la alineación ya está en el servidor. */
-export default function SyncStatus({ sync, sending, hasLineup, onRetry }: SyncStatusProps) {
+export default function SyncStatus({ sync, sending, hasLineup, onRetry, labels }: SyncStatusProps) {
   if (sending) {
     return (
       <View style={styles.row} accessibilityLiveRegion="polite">
         <ActivityIndicator size="small" color={colors.primary} />
-        <Text style={styles.muted}>Enviando la alineación…</Text>
+        <Text style={styles.muted}>Enviando…</Text>
       </View>
     );
   }
@@ -27,14 +29,14 @@ export default function SyncStatus({ sync, sending, hasLineup, onRetry }: SyncSt
   const view = (() => {
     switch (sync.status) {
       case "draft":
-        return { dot: colors.warning, text: "Guardada en el teléfono. Falta enviarla.", tone: styles.warning };
+        return { dot: colors.warning, text: labels?.draft ?? "Guardada en el teléfono. Falta enviarla.", tone: styles.warning };
       case "pending":
         return { dot: colors.warning, text: "Sin señal: se enviará al volver a esta pantalla.", tone: styles.warning, retry: true };
       case "error":
         return { dot: colors.error, text: sync.message || "No se pudo enviar.", tone: styles.error, retry: true };
       default:
         return hasLineup
-          ? { dot: colors.success, text: `Alineación enviada${time ? ` · ${time}` : ""}`, tone: styles.success }
+          ? { dot: colors.success, text: `${labels?.synced ?? "Alineación enviada"}${time ? ` · ${time}` : ""}`, tone: styles.success }
           : { dot: colors.border, text: "Aún no hay alineación.", tone: styles.muted };
     }
   })();

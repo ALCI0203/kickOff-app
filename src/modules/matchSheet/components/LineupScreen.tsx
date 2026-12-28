@@ -4,10 +4,12 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Button from "../../../components/common/Button";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import EmptyState from "../../../components/common/EmptyState";
 import { colors, fontSize, radius, spacing } from "../../../config/theme";
 import TeamCrest from "../../matches/components/TeamCrest";
 import { MATCH_STATE } from "../../matches/domain/matchState";
+import { startBlockReason } from "../domain/liveMatch";
 import { currentChoices, type LineupCandidate, type LineupChoice, type TeamSheet } from "../domain/matchSheet";
 import { useMatchSheet } from "../hooks/useMatchSheet";
 import LineupRow from "./LineupRow";
@@ -20,6 +22,7 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
   const matchSheet = useMatchSheet(calendarId);
   const { sheet, calendar, settings, editable } = matchSheet;
   const [side, setSide] = useState<Side>("local");
+  const [confirmStart, setConfirmStart] = useState(false);
 
   const teamId = side === "local" ? calendar?.team_local_id : calendar?.team_visit_id;
   const teamSheet: TeamSheet | undefined = side === "local" ? matchSheet.local : matchSheet.visit;
@@ -91,6 +94,11 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
     { key: "visit", name: calendar.team_visit_name, logo: calendar.team_logo_visit, count: countFor(matchSheet.visit) },
   ];
   const hasLineup = sheet.lineup.length > 0;
+  const startBlocked = startBlockReason(
+    { name: calendar.team_local_name, starters: countFor(matchSheet.local) },
+    { name: calendar.team_visit_name, starters: countFor(matchSheet.visit) },
+    settings.minimumToStart,
+  );
   const lockedMessage =
     calendar.calendar_state === MATCH_STATE.LIVE
       ? "El partido ya empezó: los cambios de jugadores se registran en vivo."
@@ -166,15 +174,30 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
           hasLineup={hasLineup}
           onRetry={matchSheet.sendLineup}
         />
-        {editable ? (
-          <Button
-            title="Guardar alineación"
-            onPress={matchSheet.sendLineup}
-            loading={matchSheet.sending}
-            disabled={sheet.lineupSync.status === "synced"}
-          />
+        {editable && sheet.lineupSync.status === "draft" ? (
+          <Button title="Guardar alineación" onPress={matchSheet.sendLineup} loading={matchSheet.sending} />
+        ) : editable ? (
+          <>
+            {startBlocked ? <Text style={styles.blocked}>{startBlocked}</Text> : null}
+            <Button title="Pitar el inicio" onPress={() => setConfirmStart(true)} disabled={Boolean(startBlocked) || matchSheet.sending} />
+          </>
+        ) : matchSheet.isLive ? (
+          <Button title="Ir al partido en vivo" onPress={() => router.replace({ pathname: "/live/[id]", params: { id: calendarId } })} />
         ) : null}
       </View>
+
+      <ConfirmDialog
+        visible={confirmStart}
+        title="¿Pitar el inicio?"
+        message="Empieza a correr el reloj. Después la alineación ya no se puede cambiar: los movimientos de jugadores se registran como cambios."
+        confirmLabel="Pitar el inicio"
+        onConfirm={() => {
+          setConfirmStart(false);
+          matchSheet.startMatch();
+          router.replace({ pathname: "/live/[id]", params: { id: calendarId } });
+        }}
+        onCancel={() => setConfirmStart(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -235,4 +258,5 @@ const styles = StyleSheet.create({
   footerTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   count: { fontSize: fontSize.body, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] },
   full: { fontSize: 12, fontWeight: "700", color: colors.primary },
+  blocked: { fontSize: fontSize.small, color: colors.warningText },
 });

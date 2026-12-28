@@ -47,6 +47,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="match/[id]" options={{ ...detailHeader, title: "Partido" }} />
         <Stack.Screen name="lineup/[id]" options={{ ...detailHeader, title: "Alineación" }} />
+        <Stack.Screen name="live/[id]" options={{ ...detailHeader, title: "En vivo" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />

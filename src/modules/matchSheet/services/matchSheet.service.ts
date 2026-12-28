@@ -1,14 +1,14 @@
-import endpoints from "../../../config/apiConfig";
 import api from "../../../config/axios";
+import endpoints from "../../../config/apiConfig";
 import type {
   oDataMatchComplete,
   oDataMatchPlayer,
+  oMatchDetails,
   TeamPlayerResponse,
 } from "../interfaces/MatchSheet.interfaces";
 
 /** Partido con su alineación e incidencias. */
 export const getMatchCompleteService = async (calendarId: string) => {
-  console.log("bbbbbbbbbbbb")
   const response = await api.get<oDataMatchComplete>(`${endpoints.apiCalendar}/match-details-complete`, {
     params: { calendar_id: calendarId },
   });
@@ -29,4 +29,16 @@ export const getTeamPlayersService = async (teamId: string) => {
  */
 export const putLineupService = async (calendarId: string, lineup: oDataMatchPlayer[]) => {
   await api.put(`${endpoints.apiMatch}/lineup`, lineup, { params: { calendar_id: calendarId } });
+};
+
+/**
+ * Incidencias del partido: siempre la lista completa (el backend sincroniza por event_id).
+ * Backend: PUT /Match/events?calendar_id= con { calendar_state, listMatchDetails }. Si cambia, ajústalo aquí.
+ */
+export const putEventsService = async (calendarId: string, calendarState: number, events: oMatchDetails[]) => {
+  await api.put(
+    `${endpoints.apiMatch}/events`,
+    { calendar_state: calendarState, listMatchDetails: events },
+    { params: { calendar_id: calendarId } },
+  );
 };

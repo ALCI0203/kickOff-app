@@ -8,11 +8,17 @@ export interface MatchSheetSettings {
   withSubstitutes: boolean;
   /** Titulares por equipo. */
   playersOnField: number;
+  /** Titulares mínimos por equipo para pitar el inicio. */
+  minimumToStart: number;
+  /** Duración de cada tiempo, en minutos. */
+  minutesPerHalf: number;
 }
 
 export const DEFAULT_MATCH_SHEET_SETTINGS: MatchSheetSettings = {
   withSubstitutes: false,
   playersOnField: 11,
+  minimumToStart: 7,
+  minutesPerHalf: 45,
 };
 
 /** Minuto máximo que se acepta al escribir el minuto de una incidencia. */
