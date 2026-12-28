@@ -34,7 +34,7 @@ function RootNavigator() {
       <View style={styles.loading}>
         <LogoLoader
           delayMs={300}
-          message={slow ? "Conectando con el servidor… La primera vez puede tardar cerca de un minuto." : undefined}
+          message={slow ? "Esto está tardando un poco más de lo normal…" : undefined}
         />
       </View>
     );

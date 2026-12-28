@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** true cuando una espera ya lleva varios segundos (el servidor puede estar despertando). */
+/** true cuando una espera ya lleva varios segundos (para mostrar un aviso de espera). */
 export function useSlowNotice(waiting: boolean, delayMs = 5000) {
   const [slow, setSlow] = useState(false);
 

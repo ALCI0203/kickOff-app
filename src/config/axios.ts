@@ -3,7 +3,7 @@ import axios from "axios";
 import { tokenStorage } from "../modules/auth/services/tokenStorage";
 import { toApiError } from "../utils/errorAxios";
 
-/** Espera larga: el servidor puede tardar cerca de un minuto en despertar. */
+/** Espera máxima de una petición (algunas respuestas pueden tardar). */
 const TIMEOUT_MS = 90_000;
 
 const api = axios.create({ timeout: TIMEOUT_MS });

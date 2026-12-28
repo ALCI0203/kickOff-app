@@ -81,7 +81,7 @@ export default function ForgotPasswordForm({ onBack }: ForgotPasswordFormProps) 
         loading={submitting}
       />
 
-      {slow ? <Text style={styles.notice}>Conectando con el servidor…</Text> : null}
+      {slow ? <Text style={styles.notice}>Esto está tardando un poco más de lo normal…</Text> : null}
 
       <Pressable style={styles.back} onPress={onBack} accessibilityRole="button">
         <ArrowLeftIcon />

@@ -99,7 +99,7 @@ export default function ChampionshipPicker({ credentials, leagues, onBack }: Cha
         disabled={!championship}
       />
 
-      {slow ? <LogoLoader size={48} message="Conectando con el servidor…" /> : null}
+      {slow ? <LogoLoader size={48} message="Esto está tardando un poco más de lo normal…" /> : null}
 
       <Pressable style={styles.back} onPress={onBack} disabled={submitting} accessibilityRole="button">
         <Text style={styles.backText}>Usar otra cuenta</Text>

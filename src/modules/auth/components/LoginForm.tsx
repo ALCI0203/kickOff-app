@@ -108,7 +108,7 @@ export default function LoginForm({ onSuccess, onForgotPassword }: LoginFormProp
         loading={submitting}
       />
 
-      {slow ? <LogoLoader size={48} message="Conectando con el servidor… La primera vez puede tardar cerca de un minuto." /> : null}
+      {slow ? <LogoLoader size={48} message="Esto está tardando un poco más de lo normal…" /> : null}
     </AuthLayout>
   );
 }

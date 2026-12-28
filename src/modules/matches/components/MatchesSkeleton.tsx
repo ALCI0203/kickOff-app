@@ -12,7 +12,7 @@ export default function MatchesSkeleton({ slow }: { slow: boolean }) {
         style={styles.content}
         accessible
         accessibilityRole="progressbar"
-        accessibilityLabel={slow ? "Conectando con el servidor" : "Cargando partidos"}
+        accessibilityLabel="Cargando partidos"
       >
         <View style={styles.header}>
           <View style={styles.titles}>
@@ -53,7 +53,7 @@ export default function MatchesSkeleton({ slow }: { slow: boolean }) {
         ))}
 
         {slow ? (
-          <Text style={styles.slow}>Conectando con el servidor… La primera vez puede tardar cerca de un minuto.</Text>
+          <Text style={styles.slow}>Esto está tardando un poco más de lo normal…</Text>
         ) : null}
       </View>
     </SafeAreaView>

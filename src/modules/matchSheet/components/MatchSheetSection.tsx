@@ -47,7 +47,7 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
           <Text style={styles.title}>Planilla del partido</Text>
           <MatchSheetSkeleton />
           <Text style={styles.note}>
-            {slow ? "El servidor está despertando, puede tardar hasta un minuto…" : "Descargando jugadores…"}
+            {slow ? "Esto está tardando un poco más de lo normal…" : "Descargando jugadores…"}
           </Text>
         </View>
       );
