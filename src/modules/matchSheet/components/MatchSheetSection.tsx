@@ -1,15 +1,14 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import Button from "../../../components/common/Button";
 import TopProgressBar from "../../../components/common/TopProgressBar";
-import dayjs from "../../../config/dayjs";
 import { colors, fontSize, radius, spacing } from "../../../config/theme";
 import { useSlowNotice } from "../../../hooks/useSlowNotice";
 import TeamCrest from "../../matches/components/TeamCrest";
 import { MATCH_STATE } from "../../matches/domain/matchState";
 import type { TeamSheet } from "../domain/matchSheet";
-import { useMatchSheet } from "../hooks/useMatchSheet";
+import type { MatchSheetHook } from "../hooks/useMatchSheet";
 import MatchSheetSkeleton from "./MatchSheetSkeleton";
 import SyncStatus from "./SyncStatus";
 
@@ -17,11 +16,12 @@ interface MatchSheetSectionProps {
   calendarId: string;
   /** Estado según la lista de partidos (por si aún no se preparó). */
   calendarState: number;
+  /** Planilla del partido (el hook vive en la ficha, que tiene el "deslizar para actualizar"). */
+  matchSheet: MatchSheetHook;
 }
 
 /** Bloque "Planilla del partido" en la ficha: preparar, ver cómo va la alineación y abrirla. */
-export default function MatchSheetSection({ calendarId, calendarState }: MatchSheetSectionProps) {
-  const matchSheet = useMatchSheet(calendarId);
+export default function MatchSheetSection({ calendarId, calendarState, matchSheet }: MatchSheetSectionProps) {
   const { sheet, calendar, settings } = matchSheet;
   const slow = useSlowNotice(matchSheet.preparing);
   const state = calendar?.calendar_state ?? calendarState;
@@ -87,7 +87,7 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
 
   return (
     <View style={styles.card}>
-      <TopProgressBar visible={matchSheet.preparing} label="Actualizando jugadores" />
+      <TopProgressBar visible={matchSheet.updating} label="Actualizando la planilla" />
       <View style={styles.headRow}>
         <Text style={styles.title}>Planilla del partido</Text>
         <Text style={styles.ready}>Lista sin señal</Text>
@@ -127,18 +127,6 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
         />
       )}
 
-      <View style={styles.footRow}>
-        <Text style={styles.note}>Descargada {dayjs(sheet.preparedAt).format("D MMM, HH:mm")}</Text>
-        <Pressable
-          onPress={matchSheet.prepare}
-          disabled={matchSheet.preparing}
-          accessibilityRole="button"
-          accessibilityLabel="Actualizar jugadores"
-          hitSlop={8}
-        >
-          <Text style={styles.link}>{matchSheet.preparing ? "Actualizando…" : "Actualizar jugadores"}</Text>
-        </Pressable>
-      </View>
       {matchSheet.prepareError ? <Text style={styles.error}>{matchSheet.prepareError}</Text> : null}
 
 
@@ -174,8 +162,6 @@ const styles = StyleSheet.create({
   teamName: { flex: 1, fontSize: fontSize.body, fontWeight: "600", color: colors.text },
   teamCount: { fontSize: fontSize.small, color: colors.textMuted, fontVariant: ["tabular-nums"] },
   teamCountFull: { color: colors.primary, fontWeight: "700" },
-  footRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   note: { flexShrink: 1, fontSize: 12, color: colors.textMuted },
-  link: { fontSize: fontSize.small, fontWeight: "700", color: colors.primary },
   error: { fontSize: fontSize.small, color: colors.error },
 });

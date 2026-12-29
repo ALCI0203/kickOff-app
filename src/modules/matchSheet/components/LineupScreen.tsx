@@ -1,6 +1,6 @@
+import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Button from "../../../components/common/Button";
@@ -10,7 +10,7 @@ import { colors, fontSize, radius, spacing } from "../../../config/theme";
 import TeamCrest from "../../matches/components/TeamCrest";
 import { MATCH_STATE } from "../../matches/domain/matchState";
 import { startBlockReason } from "../domain/liveMatch";
-import { currentChoices, type LineupCandidate, type LineupChoice, type TeamSheet } from "../domain/matchSheet";
+import { currentChoices, hasEvents, type LineupCandidate, type LineupChoice, type TeamSheet } from "../domain/matchSheet";
 import { useMatchSheet } from "../hooks/useMatchSheet";
 import LineupRow from "./LineupRow";
 import SyncStatus from "./SyncStatus";
@@ -20,7 +20,9 @@ type Side = "local" | "visit";
 /** Alineación de los dos equipos, como la planilla de papel: una fila por jugador. */
 export default function LineupScreen({ calendarId }: { calendarId: string }) {
   const matchSheet = useMatchSheet(calendarId);
-  const { sheet, calendar, settings, editable } = matchSheet;
+  const { sheet, calendar, settings, editable, completing } = matchSheet;
+  /** Se puede tocar T / – (antes de pitar, o para completar con el partido en juego). */
+  const canEdit = editable || completing;
   const [side, setSide] = useState<Side>("local");
   const [confirmStart, setConfirmStart] = useState(false);
 
@@ -29,13 +31,26 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
   const candidates = useMemo(() => (teamId ? matchSheet.candidates(teamId) : []), [teamId, matchSheet]);
   const choices = useMemo(() => (teamSheet ? currentChoices(teamSheet) : {}), [teamSheet]);
 
-  /** Los que entraron o salieron en un cambio no se mueven desde aquí. */
+  /**
+   * Quién no se mueve desde aquí: los que entraron o salieron en un cambio y, con el partido
+   * en juego, los que empezaron el partido o ya tienen goles o tarjetas.
+   */
+  const startersAtStart = sheet?.live?.startersAtStart;
   const locked = useMemo(() => {
     const reasons = new Map<string, string>();
     teamSheet?.changes.forEach((row) => reasons.set(row.player.player_id, "Entró en un cambio"));
     teamSheet?.starters.filter((row) => row.subOut).forEach((row) => reasons.set(row.player.player_id, "Salió en un cambio"));
+    if (completing) {
+      const atStart = new Set(startersAtStart ?? []);
+      teamSheet?.starters.forEach((row) => {
+        const id = row.player.player_id;
+        if (reasons.has(id)) return;
+        if (atStart.has(id)) reasons.set(id, "Empezó el partido");
+        else if (hasEvents(row)) reasons.set(id, "Tiene goles o tarjetas");
+      });
+    }
     return reasons;
-  }, [teamSheet]);
+  }, [teamSheet, completing, startersAtStart]);
 
   const starters = teamSheet?.starters.length ?? 0;
   const substitutes = teamSheet?.substitutes.length ?? 0;
@@ -60,13 +75,13 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
           choice={reason === "Entró en un cambio" ? "-" : (choices[id] ?? "-")}
           withSubstitutes={settings.withSubstitutes}
           startersFull={startersFull}
-          readOnly={!editable}
+          readOnly={!canEdit}
           lockedReason={reason}
           onChange={onChange}
         />
       );
     },
-    [choices, locked, settings.withSubstitutes, startersFull, editable, onChange],
+    [choices, locked, settings.withSubstitutes, startersFull, canEdit, onChange],
   );
 
   if (matchSheet.loading) {
@@ -134,7 +149,11 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
         })}
       </View>
 
-      {!editable ? (
+      {completing ? (
+        <Text style={styles.completing}>
+          Partido en juego: marca T a los que llegaron, hasta {max} titulares. Los que empezaron no se pueden quitar.
+        </Text>
+      ) : !editable ? (
         <Text style={styles.locked}>{lockedMessage}</Text>
       ) : (
         <View style={styles.hintRow}>
@@ -166,7 +185,7 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
             Titulares {starters} de {max}
             {settings.withSubstitutes ? ` · Suplentes ${substitutes}` : ""}
           </Text>
-          {startersFull && editable ? <Text style={styles.full}>Completo</Text> : null}
+          {startersFull && canEdit ? <Text style={styles.full}>Completo</Text> : null}
         </View>
         <SyncStatus
           sync={sheet.lineupSync}
@@ -174,7 +193,7 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
           hasLineup={hasLineup}
           onRetry={matchSheet.sendLineup}
         />
-        {editable && sheet.lineupSync.status === "draft" ? (
+        {canEdit && sheet.lineupSync.status === "draft" ? (
           <Button title="Guardar alineación" onPress={matchSheet.sendLineup} loading={matchSheet.sending} />
         ) : editable ? (
           <>
@@ -182,7 +201,12 @@ export default function LineupScreen({ calendarId }: { calendarId: string }) {
             <Button title="Pitar el inicio" onPress={() => setConfirmStart(true)} disabled={Boolean(startBlocked) || matchSheet.sending} />
           </>
         ) : matchSheet.isLive ? (
-          <Button title="Ir al partido en vivo" onPress={() => router.replace({ pathname: "/live/[id]", params: { id: calendarId } })} />
+          <Button
+            title="Volver al partido"
+            onPress={() =>
+              router.canGoBack() ? router.back() : router.replace({ pathname: "/live/[id]", params: { id: calendarId } })
+            }
+          />
         ) : null}
       </View>
 
@@ -259,4 +283,13 @@ const styles = StyleSheet.create({
   count: { fontSize: fontSize.body, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] },
   full: { fontSize: 12, fontWeight: "700", color: colors.primary },
   blocked: { fontSize: fontSize.small, color: colors.warningText },
+  completing: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    padding: spacing.sm + 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    fontSize: fontSize.small,
+    color: colors.text,
+  },
 });

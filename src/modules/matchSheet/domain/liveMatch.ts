@@ -3,7 +3,6 @@
  * El reloj se calcula con las horas guardadas, no con un contador:
  * si la app se cierra o el teléfono se apaga, el minuto sigue siendo correcto.
  */
-import { MAX_EVENT_MINUTE } from "./matchSheet.config";
 import {
   buildTeamSheet,
   fullName,
@@ -16,6 +15,7 @@ import {
   type SheetState,
   type TeamSheet,
 } from "./matchSheet";
+import { MAX_EVENT_MINUTE } from "./matchSheet.config";
 
 /** Horas (ISO) de cada momento del partido, guardadas en el teléfono. */
 export interface LiveClock {
@@ -25,6 +25,8 @@ export interface LiveClock {
   endedAt?: string;
   /** true: el partido ya estaba en juego al descargarlo; el inicio es aproximado. */
   estimated?: boolean;
+  /** Titulares al pitar el inicio: con el partido en juego no se pueden quitar de la alineación. */
+  startersAtStart?: string[];
 }
 
 export type LivePhase = "not_started" | "first" | "half_time" | "second" | "finished";

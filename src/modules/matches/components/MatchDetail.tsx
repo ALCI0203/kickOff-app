@@ -1,9 +1,10 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import EmptyState from "../../../components/common/EmptyState";
 import { colors, fontSize, radius, spacing } from "../../../config/theme";
 import { useAppSelector } from "../../../store";
 import MatchSheetSection from "../../matchSheet/components/MatchSheetSection";
+import { useMatchSheet } from "../../matchSheet/hooks/useMatchSheet";
 import { formatHour, formatLongDate, toDateKey } from "../domain/days";
 import { getRescheduleNote, isBye, showsScore } from "../domain/matchState";
 import { findMatchById } from "../domain/rounds";
@@ -13,6 +14,7 @@ import TeamCrest from "./TeamCrest";
 export default function MatchDetail({ calendarId }: { calendarId: string }) {
   const stages = useAppSelector((state) => state.calendar.stages);
   const found = findMatchById(stages, calendarId);
+  const matchSheet = useMatchSheet(calendarId, undefined, { autoRefresh: true });
 
   if (!found) {
     return <EmptyState title="No encontramos este partido" message="Vuelve a la lista y actualízala." />;
@@ -28,7 +30,19 @@ export default function MatchDetail({ calendarId }: { calendarId: string }) {
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView
+      contentContainerStyle={styles.content}
+      refreshControl={
+        matchSheet.sheet ? (
+          <RefreshControl
+            refreshing={matchSheet.refreshing}
+            onRefresh={() => void matchSheet.refresh()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        ) : undefined
+      }
+    >
       <View style={styles.card}>
         <StateBadge state={match.calendar_state} />
         <View style={styles.teams}>
@@ -58,7 +72,7 @@ export default function MatchDetail({ calendarId }: { calendarId: string }) {
         ))}
       </View>
 
-      {!isBye(match) ? <MatchSheetSection calendarId={calendarId} calendarState={match.calendar_state} /> : null}
+      {!isBye(match) ? <MatchSheetSection calendarId={calendarId} calendarState={match.calendar_state} matchSheet={matchSheet} /> : null}
     </ScrollView>
   );
 }

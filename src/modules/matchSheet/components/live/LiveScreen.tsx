@@ -1,10 +1,12 @@
-import { router } from "expo-router";
+import { Stack, router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import ConfirmDialog from "../../../../components/common/ConfirmDialog";
 import EmptyState from "../../../../components/common/EmptyState";
+import TopProgressBar from "../../../../components/common/TopProgressBar";
 import { colors, fontSize, radius, spacing } from "../../../../config/theme";
 import {
   buildTimeline,
@@ -28,7 +30,7 @@ type Confirm = "half" | "end" | null;
 
 /** Partido en vivo: boleta, botones por equipo y la planilla de lo que va pasando. */
 export default function LiveScreen({ calendarId }: { calendarId: string }) {
-  const match = useMatchSheet(calendarId);
+  const match = useMatchSheet(calendarId, undefined, { autoRefresh: true });
   const { sheet, calendar, settings, phase, state } = match;
   const [open, setOpen] = useState<{ action: LiveAction; teamId: string; minute: number } | null>(null);
   const [editing, setEditing] = useState<TimelineEntry | null>(null);
@@ -141,7 +143,39 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <Stack.Screen
+        options={{
+          headerRight: readOnly
+            ? undefined
+            : () => (
+                <Pressable
+                  onPress={() => router.push({ pathname: "/lineup/[id]", params: { id: calendarId } })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Alineación: sumar jugadores que llegaron"
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.headerButton, pressed && styles.headerButtonPressed]}
+                >
+                  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                    <Circle cx={9} cy={8} r={3.5} />
+                    <Path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M19 8v6M16 11h6" />
+                  </Svg>
+                  <Text style={styles.headerButtonText}>Alineación</Text>
+                </Pressable>
+              ),
+        }}
+      />
+      <TopProgressBar visible={match.updating} label="Actualizando la planilla" />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={match.refreshing}
+            onRefresh={() => void match.refresh()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
         <Scoreboard
           local={{ name: calendar.team_local_name, logo: calendar.team_logo_local, goals: score.local }}
           visit={{ name: calendar.team_visit_name, logo: calendar.team_logo_visit, goals: score.visit }}
@@ -177,12 +211,16 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
               name={calendar.team_local_name}
               side="local"
               disabled={false}
+              starters={match.local?.starters.length ?? 0}
+              maxStarters={settings.playersOnField}
               onAction={(action) => openAction(calendar.team_local_id, action)}
             />
             <TeamActions
               name={calendar.team_visit_name}
               side="visit"
               disabled={false}
+              starters={match.visit?.starters.length ?? 0}
+              maxStarters={settings.playersOnField}
               onAction={(action) => openAction(calendar.team_visit_id, action)}
             />
           </View>
@@ -278,6 +316,19 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   teams: { flexDirection: "row", gap: spacing.md },
+  headerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: spacing.sm + 4,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  headerButtonPressed: { backgroundColor: colors.primarySoft },
+  headerButtonText: { fontSize: 14, fontWeight: "700", color: colors.primary },
   sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xs },
   sheetTitle: { fontSize: fontSize.subtitle, fontWeight: "800", color: colors.text },
   undo: {

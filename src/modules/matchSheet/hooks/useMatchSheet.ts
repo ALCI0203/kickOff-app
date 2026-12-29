@@ -36,12 +36,28 @@ const markDraft = (sync: SyncState): SyncState => ({
  * Planilla de un partido: se lee del teléfono, se prepara con señal y todo lo demás
  * (alineación, inicio, incidencias) se guarda primero en el teléfono y luego se envía.
  */
-export function useMatchSheet(calendarId: string, settings: MatchSheetSettings = DEFAULT_MATCH_SHEET_SETTINGS) {
+/** Todo lo del teléfono ya está en el servidor: se puede traer lo último sin pisar nada. */
+/** La actualización automática no espera más que esto: con señal débil se deja para después. */
+const AUTO_REFRESH_TIMEOUT_MS = 15000;
+
+const allSent = (sheet: StoredMatchSheet | null) =>
+  Boolean(sheet && sheet.lineupSync.status === "synced" && sheet.eventsSync.status === "synced");
+
+export function useMatchSheet(
+  calendarId: string,
+  settings: MatchSheetSettings = DEFAULT_MATCH_SHEET_SETTINGS,
+  options: { autoRefresh?: boolean } = {},
+) {
+  const { autoRefresh = false } = options;
   const [sheet, setSheet] = useState<StoredMatchSheet | null>(null);
   const [loading, setLoading] = useState(true);
   const [preparing, setPreparing] = useState(false);
   const [sending, setSending] = useState(false);
   const [prepareError, setPrepareError] = useState<string | null>(null);
+  /** Deslizar para actualizar (muestra el indicador de la lista). */
+  const [refreshing, setRefreshing] = useState(false);
+  /** Actualización automática al entrar (muestra solo la barra fina). */
+  const [background, setBackground] = useState(false);
   const sheetRef = useRef<StoredMatchSheet | null>(null);
   const sendingRef = useRef(false);
 
@@ -113,6 +129,40 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
     [commit],
   );
 
+  /**
+   * Trae lo último del servidor (alineación, incidencias, estado). Si hay algo sin enviar,
+   * primero se envía y no se trae nada, para no pisar lo del teléfono.
+   */
+  const refresh = useCallback(
+    async (mode: { silent?: boolean } = {}) => {
+      const before = sheetRef.current;
+      if (!before) return;
+      if (!allSent(before)) {
+        if (!mode.silent) await sync({ force: true });
+        return;
+      }
+      if (mode.silent) setBackground(true);
+      else setRefreshing(true);
+      try {
+        const next = await matchSheetRepository.download(calendarId, mode.silent ? AUTO_REFRESH_TIMEOUT_MS : undefined);
+        // Si se tocó algo mientras se descargaba, se conserva lo del teléfono.
+        if (sheetRef.current === before) {
+          commit(next);
+          setPrepareError(null);
+        }
+      } catch (error) {
+        if (!mode.silent) {
+          const apiError = toApiError(error);
+          setPrepareError(apiError.status === null ? "Sin conexión: no se pudo actualizar." : apiError.message);
+        }
+      } finally {
+        setRefreshing(false);
+        setBackground(false);
+      }
+    },
+    [calendarId, commit, sync],
+  );
+
   // Al entrar a la pantalla: lee lo guardado y, si quedó algo sin señal, lo reintenta.
   useFocusEffect(
     useCallback(() => {
@@ -125,12 +175,14 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
         setLoading(false);
         if (saved && (saved.lineupSync.status === "pending" || saved.eventsSync.status !== "synced")) {
           void sync();
+        } else if (autoRefresh && allSent(saved)) {
+          void refresh({ silent: true });
         }
       })();
       return () => {
         active = false;
       };
-    }, [calendarId, sync]),
+    }, [calendarId, sync, refresh, autoRefresh]),
   );
 
   const prepare = useCallback(async () => {
@@ -201,7 +253,10 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
     commit({
       ...current,
       calendar: { ...current.calendar, calendar_state: MATCH_STATE.LIVE },
-      live: { startedAt: new Date().toISOString() },
+      live: {
+        startedAt: new Date().toISOString(),
+        startersAtStart: current.lineup.filter((player) => player.data_match_pj).map((player) => player.player_id),
+      },
       eventsSync: markDraft(current.eventsSync),
     });
     void sync();
@@ -299,12 +354,18 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
     preparing,
     sending,
     prepareError,
-    /** La alineación solo se edita antes de pitar el inicio. */
+    /** La alineación se arma antes de pitar el inicio. */
     editable: status === MATCH_STATE.SCHEDULED,
+    /** Con el partido en juego, la alineación solo permite sumar jugadores que llegaron. */
+    completing: status === MATCH_STATE.LIVE,
     /** Se registran incidencias mientras el partido está En juego (hasta cerrar el acta). */
     isLive: status === MATCH_STATE.LIVE,
     phase: livePhase(sheet?.live),
     prepare,
+    refresh,
+    refreshing,
+    /** Actualizando en segundo plano (barra fina arriba). */
+    updating: background || refreshing,
     candidates,
     setChoice,
     sendLineup,

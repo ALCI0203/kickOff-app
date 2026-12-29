@@ -9,11 +9,14 @@ interface TeamActionsProps {
   name: string;
   side: TeamSide;
   disabled: boolean;
+  /** Titulares en la planilla / máximo (p. ej. 8/11). Solo informa. */
+  starters: number;
+  maxStarters: number;
   onAction: (action: LiveAction) => void;
 }
 
 /** Cuatro botones grandes por equipo: Gol, Cambio, Amarilla, Roja. */
-export default function TeamActions({ name, side, disabled, onAction }: TeamActionsProps) {
+export default function TeamActions({ name, side, disabled, starters, maxStarters, onAction }: TeamActionsProps) {
   const tone = TEAM_TONES[side];
   const button = (action: LiveAction, label: string, icon: React.ReactNode, primary = false) => (
     <Pressable
@@ -37,9 +40,17 @@ export default function TeamActions({ name, side, disabled, onAction }: TeamActi
 
   return (
     <View style={styles.panel}>
-      <Text style={[styles.team, { color: tone.text }]} numberOfLines={1}>
-        {name}
-      </Text>
+      <View style={styles.head}>
+        <Text style={[styles.team, { color: tone.text }]} numberOfLines={1}>
+          {name}
+        </Text>
+        <Text
+          style={[styles.count, starters < maxStarters ? { color: tone.main, fontWeight: "800" } : styles.countFull]}
+          accessibilityLabel={`${starters} de ${maxStarters} titulares`}
+        >
+          {starters}/{maxStarters}
+        </Text>
+      </View>
       <View style={styles.grid}>
         {button("goal", "Gol", <BallGlyph size={22} color={colors.surface} />, true)}
         {button("substitution", "Cambio", <SwapGlyph size={20} color={colors.textMuted} />)}
@@ -52,7 +63,10 @@ export default function TeamActions({ name, side, disabled, onAction }: TeamActi
 
 const styles = StyleSheet.create({
   panel: { flex: 1, gap: spacing.sm },
-  team: { fontSize: 13, fontWeight: "800", color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.5 },
+  head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.sm },
+  team: { flexShrink: 1, fontSize: 13, fontWeight: "800", color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.5 },
+  count: { fontSize: 13, fontVariant: ["tabular-nums"] },
+  countFull: { color: colors.textFaint, fontWeight: "600" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   button: {
     width: "47%",

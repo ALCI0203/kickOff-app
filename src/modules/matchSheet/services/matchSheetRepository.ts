@@ -85,15 +85,14 @@ export const matchSheetRepository = {
    * Descarga el partido y la plantilla de los dos equipos y los guarda en el teléfono.
    * Lo que aún no se envió (alineación, incidencias, inicio del partido) se conserva del teléfono.
    */
-  prepare: async (calendarId: string): Promise<StoredMatchSheet> => {
-        console.log(calendarId)
+  /** `timeout` (ms) opcional: la actualización automática espera menos que el resto. */
+  download: async (calendarId: string, timeout?: number): Promise<StoredMatchSheet> => {
     const local = normalize(await matchSheetStorage.load(calendarId));
-    const complete = await getMatchCompleteService(calendarId);
-    console.log(calendarId)
+    const complete = await getMatchCompleteService(calendarId, timeout);
     const calendar = complete.oCalendar;
     const [localPlayers, visitPlayers] = await Promise.all([
-      getTeamPlayersService(calendar.team_local_id),
-      getTeamPlayersService(calendar.team_visit_id),
+      getTeamPlayersService(calendar.team_local_id, timeout),
+      getTeamPlayersService(calendar.team_visit_id, timeout),
     ]);
 
     const keepLineup = unsentIn(local?.lineupSync);
@@ -114,8 +113,21 @@ export const matchSheetRepository = {
       eventsSync: keepEvents ? local!.eventsSync : { status: "synced", sentAt: local?.eventsSync.sentAt },
       live:
         local?.live ??
-        (calendar.calendar_state === 4 ? { startedAt: new Date().toISOString(), estimated: true } : undefined),
+        (calendar.calendar_state === 4
+          ? {
+              startedAt: new Date().toISOString(),
+              estimated: true,
+              // Sin saber quién empezó, se protege a todos los titulares que ya estaban.
+              startersAtStart: (complete.detailsDataMatchPlayer ?? []).filter((p) => p.data_match_pj).map((p) => p.player_id),
+            }
+          : undefined),
     };
+    return sheet;
+  },
+
+  /** Primera descarga: baja el partido y lo guarda en el teléfono. */
+  prepare: async (calendarId: string): Promise<StoredMatchSheet> => {
+    const sheet = await matchSheetRepository.download(calendarId);
     await matchSheetStorage.save(sheet);
     return sheet;
   },
@@ -129,7 +141,9 @@ export const matchSheetRepository = {
       return toSyncError(
         error,
         sheet.lineupSync,
-        "El partido ya empezó o se cerró: la alineación ya no se puede cambiar.",
+        sheet.calendar.calendar_state === 4
+          ? "El servidor no aceptó la alineación con el partido en juego."
+          : "El partido ya empezó o se cerró: la alineación ya no se puede cambiar.",
       );
     }
   },

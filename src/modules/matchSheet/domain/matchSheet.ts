@@ -5,6 +5,8 @@
  *  - events: incidencias (goles, tarjetas, cambios)
  * Copia de la web (matches/utils/matchSheet.utils.ts): si cambias una regla, cámbiala en las dos.
  */
+import * as Crypto from "expo-crypto";
+
 import type {
   MatchCalendar,
   MatchEventType,
@@ -72,17 +74,11 @@ export interface PlayerOption {
 
 /* ---------- Utilidades ---------- */
 
-/** Guid v4. crypto.randomUUID solo existe en https o localhost; si no, se arma con getRandomValues. */
-export const newEventId = (): string => {
-  const cryptoApi = globalThis.crypto;
-  if (typeof cryptoApi?.randomUUID === "function") return cryptoApi.randomUUID();
-  const bytes = new Uint8Array(16);
-  cryptoApi.getRandomValues(bytes);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-};
+/**
+ * Guid v4 para el event_id. React Native no trae `crypto` global, por eso se usa expo-crypto
+ * (funciona en Android, iPhone y web). La copia de este archivo en la web usa crypto.randomUUID.
+ */
+export const newEventId = (): string => Crypto.randomUUID();
 
 export const fullName = (player: { player_name: string; player_last_name: string }) =>
   `${player.player_name ?? ""} ${player.player_last_name ?? ""}`.trim();
