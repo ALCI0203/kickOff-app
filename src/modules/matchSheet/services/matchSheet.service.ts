@@ -1,5 +1,5 @@
-import api from "../../../config/axios";
 import endpoints from "../../../config/apiConfig";
+import api from "../../../config/axios";
 import type {
   oDataMatchComplete,
   oDataMatchPlayer,
@@ -33,12 +33,11 @@ export const putLineupService = async (calendarId: string, lineup: oDataMatchPla
 
 /**
  * Incidencias del partido: siempre la lista completa (el backend sincroniza por event_id).
- * Backend: PUT /Match/events?calendar_id= con { calendar_state, listMatchDetails }. Si cambia, ajústalo aquí.
+ * Backend: PUT /Match/events?calendar_id=&calendar_state= con la lista (oMatchDetails[]) como cuerpo.
+ * Si cambia, ajústalo aquí.
  */
 export const putEventsService = async (calendarId: string, calendarState: number, events: oMatchDetails[]) => {
-  await api.put(
-    `${endpoints.apiMatch}/events`,
-    { calendar_state: calendarState, listMatchDetails: events },
-    { params: { calendar_id: calendarId } },
-  );
+  await api.put(`${endpoints.apiMatch}/events`, events, {
+    params: { calendar_id: calendarId, calendar_state: calendarState },
+  });
 };

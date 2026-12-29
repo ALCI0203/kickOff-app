@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import Button from "../../../components/common/Button";
 import TopProgressBar from "../../../components/common/TopProgressBar";
@@ -104,7 +104,7 @@ export default function MatchSheetSection({ calendarId, calendarState }: MatchSh
           sending={matchSheet.sending}
           hasLineup
           labels={{ synced: "Planilla enviada", draft: "Hay cambios por enviar." }}
-          onRetry={() => void matchSheet.sync()}
+          onRetry={() => void matchSheet.retry()}
         />
       ) : (
         <SyncStatus

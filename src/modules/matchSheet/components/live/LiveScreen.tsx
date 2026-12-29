@@ -1,6 +1,6 @@
+import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ConfirmDialog from "../../../../components/common/ConfirmDialog";
@@ -150,7 +150,7 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
           minutesPerHalf={settings.minutesPerHalf}
           sync={sheet.eventsSync}
           sending={match.sending}
-          onRetry={() => void match.sync()}
+          onRetry={() => void match.retry()}
           periodAction={periodAction}
         />
 

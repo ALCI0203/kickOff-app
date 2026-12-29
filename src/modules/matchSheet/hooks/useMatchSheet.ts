@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { toApiError } from "../../../utils/errorAxios";
 import { MATCH_STATE } from "../../matches/domain/matchState";
@@ -14,7 +14,6 @@ import {
   setLiveMinute,
   type LiveClock,
 } from "../domain/liveMatch";
-import { DEFAULT_MATCH_SHEET_SETTINGS, type MatchSheetSettings } from "../domain/matchSheet.config";
 import {
   buildTeamSheet,
   lineupCandidates,
@@ -22,6 +21,7 @@ import {
   type LineupChoice,
   type SheetState,
 } from "../domain/matchSheet";
+import { DEFAULT_MATCH_SHEET_SETTINGS, type MatchSheetSettings } from "../domain/matchSheet.config";
 import { matchSheetRepository, type StoredMatchSheet, type SyncState } from "../services/matchSheetRepository";
 
 /** Cambio local pendiente de enviar: suma uno al contador. */
@@ -56,7 +56,7 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
    * servidor reciba el inicio) y después las incidencias. Si se edita mientras se envía, repite.
    */
   const sync = useCallback(
-    async (options: { lineup?: boolean } = {}) => {
+    async (options: { lineup?: boolean; force?: boolean } = {}) => {
       if (sendingRef.current || !sheetRef.current) return;
       sendingRef.current = true;
       setSending(true);
@@ -67,6 +67,7 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
           const started = current.calendar.calendar_state === MATCH_STATE.LIVE;
           const lineupDue =
             current.lineupSync.status === "pending" ||
+            (current.lineupSync.status === "error" && (options.force || options.lineup)) ||
             (current.lineupSync.status === "draft" && (options.lineup || started));
           let next = current;
           if (lineupDue) {
@@ -83,7 +84,11 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
             commit(next);
             if (next.lineupSync.status === "pending") break;
           }
-          if (next.eventsSync.status === "draft" || next.eventsSync.status === "pending") {
+          const eventsDue =
+            next.eventsSync.status === "draft" ||
+            next.eventsSync.status === "pending" ||
+            (next.eventsSync.status === "error" && options.force);
+          if (eventsDue) {
             const sent = next;
             const result = await matchSheetRepository.sendEvents(sent);
             const latest = sheetRef.current ?? sent;
@@ -176,6 +181,8 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
   );
 
   const sendLineup = useCallback(() => sync({ lineup: true }), [sync]);
+  /** Botón "Reintentar": vuelve a enviar todo lo pendiente, también lo que quedó con error. */
+  const retry = useCallback(() => sync({ force: true }), [sync]);
 
   /* ---------- En vivo ---------- */
 
@@ -302,6 +309,7 @@ export function useMatchSheet(calendarId: string, settings: MatchSheetSettings =
     setChoice,
     sendLineup,
     sync,
+    retry,
     startMatch,
     endFirstHalf,
     startSecondHalf,

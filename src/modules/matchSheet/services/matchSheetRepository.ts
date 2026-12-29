@@ -86,8 +86,10 @@ export const matchSheetRepository = {
    * Lo que aún no se envió (alineación, incidencias, inicio del partido) se conserva del teléfono.
    */
   prepare: async (calendarId: string): Promise<StoredMatchSheet> => {
+        console.log(calendarId)
     const local = normalize(await matchSheetStorage.load(calendarId));
     const complete = await getMatchCompleteService(calendarId);
+    console.log(calendarId)
     const calendar = complete.oCalendar;
     const [localPlayers, visitPlayers] = await Promise.all([
       getTeamPlayersService(calendar.team_local_id),
