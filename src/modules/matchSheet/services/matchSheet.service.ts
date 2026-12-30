@@ -9,10 +9,13 @@ import type {
 
 /** Partido con su alineación e incidencias. */
 export const getMatchCompleteService = async (calendarId: string, timeout?: number) => {
+  console.log(calendarId)
   const response = await api.get<oDataMatchComplete>(`${endpoints.apiCalendar}/match-details-complete`, {
     params: { calendar_id: calendarId },
     timeout,
   });
+  console.log('bbbbbbbbbbbb')
+  console.log(response.data)
   return response.data;
 };
 
@@ -30,6 +33,7 @@ export const getTeamPlayersService = async (teamId: string, timeout?: number) =>
  * Backend: PUT /Match/lineup?calendar_id= con oDataMatchPlayer[]. Si la ruta cambia, ajústala aquí.
  */
 export const putLineupService = async (calendarId: string, lineup: oDataMatchPlayer[]) => {
+  console.log(lineup.length)
   await api.put(`${endpoints.apiMatch}/lineup`, lineup, { params: { calendar_id: calendarId } });
 };
 
@@ -39,6 +43,7 @@ export const putLineupService = async (calendarId: string, lineup: oDataMatchPla
  * Si cambia, ajústalo aquí.
  */
 export const putEventsService = async (calendarId: string, calendarState: number, events: oMatchDetails[]) => {
+  console.log(events)
   await api.put(`${endpoints.apiMatch}/events`, events, {
     params: { calendar_id: calendarId, calendar_state: calendarState },
   });
