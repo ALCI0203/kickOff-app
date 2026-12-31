@@ -1,5 +1,5 @@
-import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 
 import { toApiError } from "../../../utils/errorAxios";
 import { MATCH_STATE } from "../../matches/domain/matchState";
@@ -14,6 +14,15 @@ import {
   setLiveMinute,
   type LiveClock,
 } from "../domain/liveMatch";
+import { DEFAULT_MATCH_SHEET_SETTINGS, type MatchSheetSettings } from "../domain/matchSheet.config";
+import { applyPayments, buildPayments } from "../domain/debts";
+import {
+  closeBlockReason,
+  EMPTY_CLOSE,
+  type CloseState,
+  type MatchSignature,
+  type SignatureRole,
+} from "../domain/matchClose";
 import {
   buildTeamSheet,
   lineupCandidates,
@@ -21,7 +30,6 @@ import {
   type LineupChoice,
   type SheetState,
 } from "../domain/matchSheet";
-import { DEFAULT_MATCH_SHEET_SETTINGS, type MatchSheetSettings } from "../domain/matchSheet.config";
 import { matchSheetRepository, type StoredMatchSheet, type SyncState } from "../services/matchSheetRepository";
 
 /** Cambio local pendiente de enviar: suma uno al contador. */
@@ -41,7 +49,26 @@ const markDraft = (sync: SyncState): SyncState => ({
 const AUTO_REFRESH_TIMEOUT_MS = 15000;
 
 const allSent = (sheet: StoredMatchSheet | null) =>
-  Boolean(sheet && sheet.lineupSync.status === "synced" && sheet.eventsSync.status === "synced");
+  Boolean(
+    sheet &&
+      sheet.lineupSync.status === "synced" &&
+      sheet.eventsSync.status === "synced" &&
+      sheet.clockSync.status === "synced" &&
+      sheet.closeSync.status === "synced" &&
+      sheet.paymentsSync.status === "synced",
+  );
+
+/** Si se corrige la planilla después de firmar, las firmas ya no valen. */
+const dropSignatures = (close?: CloseState): CloseState | undefined =>
+  close && Object.keys(close.signatures).length ? { ...close, signatures: {} } : close;
+
+/** Estado de envío que se muestra en vivo: el peor entre incidencias y horas del partido. */
+const RANK = { synced: 0, draft: 1, pending: 2, error: 3 } as const;
+export const liveSyncOf = (sheet: StoredMatchSheet): SyncState => {
+  const { eventsSync, clockSync } = sheet;
+  if (RANK[clockSync.status] <= RANK[eventsSync.status]) return eventsSync;
+  return { ...clockSync, unsent: (eventsSync.unsent ?? 0) + (clockSync.unsent ?? 0) };
+};
 
 export function useMatchSheet(
   calendarId: string,
@@ -116,10 +143,68 @@ export function useMatchSheet(
                   ? { ...result, status: "draft", unsent: Math.max(1, (latest.eventsSync.unsent ?? 1) - (sent.eventsSync.unsent ?? 0)) }
                   : result,
             });
-            if (!(editedMeanwhile && result.status === "synced")) break;
-          } else {
-            break;
+            if (editedMeanwhile && result.status === "synced") continue;
           }
+          // Horas del partido (inicio, entretiempo, 2º tiempo, final).
+          const afterEvents = sheetRef.current ?? next;
+          const clockDue =
+            afterEvents.clockSync.status === "draft" ||
+            afterEvents.clockSync.status === "pending" ||
+            (afterEvents.clockSync.status === "error" && options.force);
+          if (clockDue) {
+            const sent = afterEvents;
+            const result = await matchSheetRepository.sendClock(sent);
+            const latest = sheetRef.current ?? sent;
+            const changedMeanwhile = latest.live !== sent.live;
+            commit({ ...latest, clockSync: changedMeanwhile && result.status === "synced" ? markDraft(result) : result });
+            if (changedMeanwhile && result.status === "synced") continue;
+          }
+          // Cobros de la cancha (independientes del partido).
+          const withPayments = sheetRef.current ?? next;
+          const paymentsDue =
+            withPayments.paymentQueue.length > 0 &&
+            (withPayments.paymentsSync.status !== "error" || options.force);
+          if (paymentsDue) {
+            const sent = withPayments.paymentQueue;
+            const result = await matchSheetRepository.sendPayments(withPayments);
+            const latest = sheetRef.current ?? withPayments;
+            const remaining =
+              result.status === "synced"
+                ? latest.paymentQueue.filter((payment) => !sent.includes(payment))
+                : latest.paymentQueue;
+            commit({
+              ...latest,
+              paymentQueue: remaining,
+              paymentsSync: remaining.length && result.status === "synced" ? markDraft(result) : result,
+            });
+          }
+          // Cierre del acta: solo cuando todo lo anterior ya llegó al servidor.
+          const ready = sheetRef.current ?? next;
+          const closeDue =
+            Boolean(ready.close?.closedAt) &&
+            (ready.closeSync.status === "draft" ||
+              ready.closeSync.status === "pending" ||
+              (ready.closeSync.status === "error" && options.force));
+          const restSent =
+            ready.lineupSync.status !== "pending" &&
+            ready.lineupSync.status !== "draft" &&
+            ready.eventsSync.status === "synced" &&
+            ready.clockSync.status === "synced";
+          if (closeDue && restSent) {
+            const result = await matchSheetRepository.sendClose(ready);
+            const latest = sheetRef.current ?? ready;
+            commit({
+              ...latest,
+              closeSync: result,
+              calendar:
+                result.status === "synced" ? { ...latest.calendar, calendar_state: MATCH_STATE.FINISHED } : latest.calendar,
+            });
+          } else if (closeDue && ready.closeSync.status === "draft") {
+            // Algo anterior quedó sin señal: el cierre también espera.
+            const pendingBefore = [ready.lineupSync, ready.eventsSync, ready.clockSync].some((s) => s.status === "pending");
+            if (pendingBefore) commit({ ...ready, closeSync: { ...ready.closeSync, status: "pending" } });
+          }
+          break;
         }
       } finally {
         sendingRef.current = false;
@@ -173,7 +258,14 @@ export function useMatchSheet(
         sheetRef.current = saved;
         setSheet(saved);
         setLoading(false);
-        if (saved && (saved.lineupSync.status === "pending" || saved.eventsSync.status !== "synced")) {
+        if (
+          saved &&
+          (saved.lineupSync.status === "pending" ||
+            saved.eventsSync.status !== "synced" ||
+            saved.clockSync.status !== "synced" ||
+            saved.closeSync.status !== "synced" ||
+            saved.paymentsSync.status !== "synced")
+        ) {
           void sync();
         } else if (autoRefresh && allSent(saved)) {
           void refresh({ silent: true });
@@ -227,7 +319,13 @@ export function useMatchSheet(
       if (!current) return;
       const list = lineupCandidates(teamId, current.roster[teamId] ?? [], current.lineup);
       const next = setPlayerChoice(current, teamId, playerId, choice, list);
-      commit({ ...current, lineup: next.lineup, events: next.events, lineupSync: markDraft(current.lineupSync) });
+      commit({
+        ...current,
+        lineup: next.lineup,
+        events: next.events,
+        lineupSync: markDraft(current.lineupSync),
+        close: dropSignatures(current.close),
+      });
     },
     [commit],
   );
@@ -238,12 +336,15 @@ export function useMatchSheet(
 
   /* ---------- En vivo ---------- */
 
+  /** Cambia una hora del partido: se guarda en el teléfono y se envía. */
   const updateLive = useCallback(
     (live: LiveClock) => {
       const current = sheetRef.current;
-      if (current) commit({ ...current, live });
+      if (!current) return;
+      commit({ ...current, live, clockSync: markDraft(current.clockSync) });
+      void sync();
     },
-    [commit],
+    [commit, sync],
   );
 
   /** Pita el inicio: el partido pasa a En juego y se envía (con la alineación si faltaba). */
@@ -258,6 +359,7 @@ export function useMatchSheet(
         startersAtStart: current.lineup.filter((player) => player.data_match_pj).map((player) => player.player_id),
       },
       eventsSync: markDraft(current.eventsSync),
+      clockSync: markDraft(current.clockSync),
     });
     void sync();
   }, [commit, sync]);
@@ -284,11 +386,80 @@ export function useMatchSheet(
       if (!current) return;
       const next = update(current);
       if (next.events === current.events && next.lineup === current.lineup) return;
-      commit({ ...current, lineup: next.lineup, events: next.events, eventsSync: markDraft(current.eventsSync) });
+      commit({
+        ...current,
+        lineup: next.lineup,
+        events: next.events,
+        eventsSync: markDraft(current.eventsSync),
+        close: dropSignatures(current.close),
+      });
       void sync();
     },
     [commit, sync],
   );
+
+  /* ---------- Deuda y cobros ---------- */
+
+  /** Registra un cobro (pago completo o abono por cargo): se descuenta al instante y se envía. */
+  const registerPayment = useCallback(
+    (teamId: string, lines: { payments_id: string; value: number }[]) => {
+      const current = sheetRef.current;
+      if (!current) return;
+      const payments = buildPayments(current.calendarId, teamId, lines);
+      if (!payments.length) return;
+      commit({
+        ...current,
+        debts: applyPayments(current.debts, payments),
+        paymentQueue: [...current.paymentQueue, ...payments],
+        paymentsSync: markDraft(current.paymentsSync),
+      });
+      void sync();
+    },
+    [commit, sync],
+  );
+
+  /* ---------- Acta ---------- */
+
+  const updateClose = useCallback(
+    (patch: Partial<CloseState>) => {
+      const current = sheetRef.current;
+      if (!current || current.close?.closedAt) return;
+      commit({ ...current, close: { ...(current.close ?? EMPTY_CLOSE), ...patch } });
+    },
+    [commit],
+  );
+
+  const saveSignature = useCallback(
+    (signature: MatchSignature) => {
+      const close = sheetRef.current?.close ?? EMPTY_CLOSE;
+      updateClose({ signatures: { ...close.signatures, [signature.role]: signature } });
+    },
+    [updateClose],
+  );
+
+  const removeSignature = useCallback(
+    (role: SignatureRole) => {
+      const close = sheetRef.current?.close ?? EMPTY_CLOSE;
+      const signatures = { ...close.signatures };
+      delete signatures[role];
+      updateClose({ signatures });
+    },
+    [updateClose],
+  );
+
+  /** Cierra el acta: desde aquí no se edita en la app; se envía en cuanto haya señal. */
+  const closeMatch = useCallback(() => {
+    const current = sheetRef.current;
+    if (!current) return;
+    const close = current.close ?? EMPTY_CLOSE;
+    if (closeBlockReason(close, settings.signaturesInReport)) return;
+    commit({
+      ...current,
+      close: { ...close, closedAt: new Date().toISOString() },
+      closeSync: markDraft(current.closeSync),
+    });
+    void sync();
+  }, [commit, sync, settings.signaturesInReport]);
 
   const now = () => Date.now();
   const minuteNow = useCallback(
@@ -342,6 +513,8 @@ export function useMatchSheet(
   );
 
   const status = calendar?.calendar_state;
+  /** El vocal ya cerró el acta en el teléfono (aunque todavía no se haya enviado). */
+  const closed = Boolean(sheet?.close?.closedAt);
 
   return {
     settings,
@@ -357,9 +530,17 @@ export function useMatchSheet(
     /** La alineación se arma antes de pitar el inicio. */
     editable: status === MATCH_STATE.SCHEDULED,
     /** Con el partido en juego, la alineación solo permite sumar jugadores que llegaron. */
-    completing: status === MATCH_STATE.LIVE,
+    completing: status === MATCH_STATE.LIVE && !closed,
     /** Se registran incidencias mientras el partido está En juego (hasta cerrar el acta). */
-    isLive: status === MATCH_STATE.LIVE,
+    isLive: status === MATCH_STATE.LIVE && !closed,
+    closed,
+    debts: sheet?.debts ?? [],
+    registerPayment,
+    close: sheet?.close ?? EMPTY_CLOSE,
+    updateClose,
+    saveSignature,
+    removeSignature,
+    closeMatch,
     phase: livePhase(sheet?.live),
     prepare,
     refresh,

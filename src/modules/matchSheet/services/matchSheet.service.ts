@@ -1,6 +1,9 @@
-import endpoints from "../../../config/apiConfig";
 import api from "../../../config/axios";
+import endpoints from "../../../config/apiConfig";
+import type { MatchSignature } from "../domain/matchClose";
 import type {
+  CashPayment,
+  MatchClockPayload,
   oDataMatchComplete,
   oDataMatchPlayer,
   oMatchDetails,
@@ -9,13 +12,10 @@ import type {
 
 /** Partido con su alineación e incidencias. */
 export const getMatchCompleteService = async (calendarId: string, timeout?: number) => {
-  console.log(calendarId)
   const response = await api.get<oDataMatchComplete>(`${endpoints.apiCalendar}/match-details-complete`, {
     params: { calendar_id: calendarId },
     timeout,
   });
-  console.log('bbbbbbbbbbbb')
-  console.log(response.data)
   return response.data;
 };
 
@@ -33,7 +33,6 @@ export const getTeamPlayersService = async (teamId: string, timeout?: number) =>
  * Backend: PUT /Match/lineup?calendar_id= con oDataMatchPlayer[]. Si la ruta cambia, ajústala aquí.
  */
 export const putLineupService = async (calendarId: string, lineup: oDataMatchPlayer[]) => {
-  console.log(lineup.length)
   await api.put(`${endpoints.apiMatch}/lineup`, lineup, { params: { calendar_id: calendarId } });
 };
 
@@ -43,8 +42,40 @@ export const putLineupService = async (calendarId: string, lineup: oDataMatchPla
  * Si cambia, ajústalo aquí.
  */
 export const putEventsService = async (calendarId: string, calendarState: number, events: oMatchDetails[]) => {
-  console.log(events)
   await api.put(`${endpoints.apiMatch}/events`, events, {
     params: { calendar_id: calendarId, calendar_state: calendarState },
   });
+};
+
+/**
+ * Horas del partido: siempre las cuatro conocidas hasta ahora (el backend las guarda tal cual).
+ * Backend: PUT /Match/clock?calendar_id= con MatchClockPayload. Si cambia, ajústalo aquí.
+ */
+export const putClockService = async (calendarId: string, clock: MatchClockPayload) => {
+  await api.put(`${endpoints.apiMatch}/clock`, clock, { params: { calendar_id: calendarId } });
+};
+
+/**
+ * Firmas del acta: reemplaza las de ese partido.
+ * Backend: PUT /Match/signatures?calendar_id= con MatchSignature[]. Si cambia, ajústalo aquí.
+ */
+export const putSignaturesService = async (calendarId: string, signatures: MatchSignature[]) => {
+  await api.put(`${endpoints.apiMatch}/signatures`, signatures, { params: { calendar_id: calendarId } });
+};
+
+/**
+ * Cierra el acta con la planilla final (el mismo POST /Match que usa la web).
+ * forfeit + team_forfeit: el equipo que no se presentó.
+ */
+export const postCloseService = async (payload: oDataMatchComplete, forfeit: boolean, teamForfeit: string) => {
+  await api.post(endpoints.apiMatch, payload, { params: { forfeit, team_forfeit: teamForfeit } });
+};
+
+/**
+ * Cobros en la cancha (pago completo o abono, uno por cargo).
+ * SUPUESTO: POST /Payments/save-cash con CashPayment[]. Ajusta aquí la ruta y los campos a tu SaveCashPayments.
+ * El backend debe ignorar un payment_client_id repetido (reintentos sin señal).
+ */
+export const postCashPaymentsService = async (payments: CashPayment[]) => {
+  await api.post(`${endpoints.apiPayments}/save-cash`, payments);
 };

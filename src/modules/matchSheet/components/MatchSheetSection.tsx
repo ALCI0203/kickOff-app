@@ -1,5 +1,5 @@
-import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
 
 import Button from "../../../components/common/Button";
 import TopProgressBar from "../../../components/common/TopProgressBar";
@@ -8,7 +8,7 @@ import { useSlowNotice } from "../../../hooks/useSlowNotice";
 import TeamCrest from "../../matches/components/TeamCrest";
 import { MATCH_STATE } from "../../matches/domain/matchState";
 import type { TeamSheet } from "../domain/matchSheet";
-import type { MatchSheetHook } from "../hooks/useMatchSheet";
+import { liveSyncOf, type MatchSheetHook } from "../hooks/useMatchSheet";
 import MatchSheetSkeleton from "./MatchSheetSkeleton";
 import SyncStatus from "./SyncStatus";
 
@@ -100,7 +100,7 @@ export default function MatchSheetSection({ calendarId, calendarState, matchShee
 
       {matchSheet.isLive ? (
         <SyncStatus
-          sync={sheet.eventsSync}
+          sync={liveSyncOf(sheet)}
           sending={matchSheet.sending}
           hasLineup
           labels={{ synced: "Planilla enviada", draft: "Hay cambios por enviar." }}
@@ -115,7 +115,12 @@ export default function MatchSheetSection({ calendarId, calendarState, matchShee
         />
       )}
 
-      {matchSheet.isLive || sheet.live ? (
+      {matchSheet.closed ? (
+        <Button
+          title="Ver el acta"
+          onPress={() => router.push({ pathname: "/close/[id]", params: { id: calendarId } })}
+        />
+      ) : matchSheet.isLive || sheet.live ? (
         <Button
           title={matchSheet.isLive ? "Ir al partido en vivo" : "Ver planilla del partido"}
           onPress={() => router.push({ pathname: "/live/[id]", params: { id: calendarId } })}

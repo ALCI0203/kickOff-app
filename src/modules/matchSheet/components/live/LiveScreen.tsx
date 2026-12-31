@@ -1,12 +1,14 @@
-import { Stack, router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Stack, router } from "expo-router";
 import Svg, { Circle, Path } from "react-native-svg";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import BottomSheet from "../../../../components/common/BottomSheet";
+import Button from "../../../../components/common/Button";
 import ConfirmDialog from "../../../../components/common/ConfirmDialog";
-import EmptyState from "../../../../components/common/EmptyState";
 import TopProgressBar from "../../../../components/common/TopProgressBar";
+import EmptyState from "../../../../components/common/EmptyState";
 import { colors, fontSize, radius, spacing } from "../../../../config/theme";
 import {
   buildTimeline,
@@ -17,8 +19,9 @@ import {
   removalWarning,
   type TimelineEntry,
 } from "../../domain/liveMatch";
+import { debtOf, formatMoney } from "../../domain/debts";
 import { computeScore, fullName, type TeamSheet } from "../../domain/matchSheet";
-import { useMatchSheet } from "../../hooks/useMatchSheet";
+import { liveSyncOf, useMatchSheet } from "../../hooks/useMatchSheet";
 import EditEventSheet from "./EditEventSheet";
 import EventSheet, { type EventSheetResult, type LiveAction } from "./EventSheet";
 import type { GridPlayer } from "./PlayerGrid";
@@ -36,6 +39,7 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
   const [editing, setEditing] = useState<TimelineEntry | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [debtNotice, setDebtNotice] = useState(false);
 
   useEffect(() => {
     if (!notice) return;
@@ -112,6 +116,9 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
       }));
   };
 
+  const openDebt = (teamId: string) =>
+    router.push({ pathname: "/debt/[id]", params: { id: calendarId, team: teamId } });
+
   const openAction = (teamId: string, action: LiveAction) =>
     setOpen({ action, teamId, minute: match.minuteNow() });
 
@@ -182,7 +189,7 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
           live={sheet.live}
           phase={phase}
           minutesPerHalf={settings.minutesPerHalf}
-          sync={sheet.eventsSync}
+          sync={liveSyncOf(sheet)}
           sending={match.sending}
           onRetry={() => void match.retry()}
           periodAction={periodAction}
@@ -195,13 +202,17 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
         ) : null}
 
         {readOnly ? (
-          <Text style={styles.closed}>El acta está cerrada: la planilla solo se puede ver.</Text>
+          <View style={styles.closedBox}>
+            <Text style={styles.closed}>El acta está cerrada: la planilla solo se puede ver.</Text>
+            {match.closed ? (
+              <Button title="Ver el acta" onPress={() => router.push({ pathname: "/close/[id]", params: { id: calendarId } })} />
+            ) : null}
+          </View>
         ) : phase !== "finished" ? null : (
           <View style={styles.finished}>
             <Text style={styles.finishedTitle}>Partido terminado</Text>
-            <Text style={styles.finishedText}>
-              Aún puedes corregir la planilla. Revisar el acta, las firmas y el cierre llegan en el próximo módulo.
-            </Text>
+            <Text style={styles.finishedText}>Revisa la planilla, anota observaciones, firmen y cierra el acta.</Text>
+            <Button title="Revisar el acta" onPress={() => router.push({ pathname: "/close/[id]", params: { id: calendarId } })} />
           </View>
         )}
 
@@ -214,6 +225,8 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
               starters={match.local?.starters.length ?? 0}
               maxStarters={settings.playersOnField}
               onAction={(action) => openAction(calendar.team_local_id, action)}
+              debt={debtOf(match.debts, calendar.team_local_id)?.total_pending}
+              onDebt={() => openDebt(calendar.team_local_id)}
             />
             <TeamActions
               name={calendar.team_visit_name}
@@ -222,6 +235,8 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
               starters={match.visit?.starters.length ?? 0}
               maxStarters={settings.playersOnField}
               onAction={(action) => openAction(calendar.team_visit_id, action)}
+              debt={debtOf(match.debts, calendar.team_visit_id)?.total_pending}
+              onDebt={() => openDebt(calendar.team_visit_id)}
             />
           </View>
         ) : null}
@@ -284,6 +299,44 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
         onClose={() => setEditing(null)}
       />
 
+      <BottomSheet
+        visible={debtNotice}
+        title="Deuda pendiente"
+        subtitle="Aprovecha el entretiempo para cobrar."
+        onClose={() => setDebtNotice(false)}
+        footer={<Button title="Entendido" onPress={() => setDebtNotice(false)} />}
+      >
+        <View style={styles.debtList}>
+          {[
+            { id: calendar.team_local_id, name: calendar.team_local_name },
+            { id: calendar.team_visit_id, name: calendar.team_visit_name },
+          ].map((team) => {
+            const debt = debtOf(match.debts, team.id);
+            if (!debt) return null;
+            return (
+              <View key={team.id} style={styles.debtRow}>
+                <View style={styles.debtInfo}>
+                  <Text style={styles.debtTeam} numberOfLines={1}>{team.name}</Text>
+                  <Text style={styles.debtAmount}>
+                    Debe {formatMoney(debt.total_pending)} · {debt.items.length} {debt.items.length === 1 ? "cargo" : "cargos"}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setDebtNotice(false);
+                    openDebt(team.id);
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.debtButton, pressed && { opacity: 0.7 }]}
+                >
+                  <Text style={styles.debtButtonText}>Ver detalle</Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      </BottomSheet>
+
       <ConfirmDialog
         visible={confirm === "half"}
         title="¿Terminar el 1er tiempo?"
@@ -292,6 +345,8 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
         onConfirm={() => {
           match.endFirstHalf();
           setConfirm(null);
+          // Aviso de deuda al terminar el 1er tiempo (para cobrar en el entretiempo).
+          if (match.debts.length) setDebtNotice(true);
         }}
         onCancel={() => setConfirm(null)}
       />
@@ -316,6 +371,23 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   teams: { flexDirection: "row", gap: spacing.md },
+  closedBox: { gap: spacing.sm },
+  debtList: { gap: spacing.sm },
+  debtRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.warningBorder,
+    backgroundColor: colors.warningSurface,
+  },
+  debtInfo: { flex: 1, gap: 2 },
+  debtTeam: { fontSize: fontSize.body, fontWeight: "800", color: colors.text },
+  debtAmount: { fontSize: fontSize.small, fontWeight: "700", color: colors.warningText },
+  debtButton: { minHeight: 40, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.warningBorder },
+  debtButtonText: { fontSize: fontSize.small, fontWeight: "800", color: colors.warningText },
   headerButton: {
     flexDirection: "row",
     alignItems: "center",

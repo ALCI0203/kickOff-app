@@ -9,6 +9,7 @@ const endpoints = {
   apiCalendar: `${API_BASE_URL}/Calendar`,
   apiMatch: `${API_BASE_URL}/Match`,
   apiPlayer: `${API_BASE_URL}/Player`,
+  apiPayments: `${API_BASE_URL}/Payments`,
   apiResetPassword: `${API_BASE_URL}/PasswordReset`,
 } as const;
 

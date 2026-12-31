@@ -12,6 +12,8 @@ export interface MatchSheetSettings {
   minimumToStart: number;
   /** Duración de cada tiempo, en minutos. */
   minutesPerHalf: number;
+  /** Firmas en el acta: 0 ninguna · 1 solo el árbitro · 2 árbitro y capitanes. */
+  signaturesInReport: 0 | 1 | 2;
 }
 
 export const DEFAULT_MATCH_SHEET_SETTINGS: MatchSheetSettings = {
@@ -19,6 +21,7 @@ export const DEFAULT_MATCH_SHEET_SETTINGS: MatchSheetSettings = {
   playersOnField: 11,
   minimumToStart: 7,
   minutesPerHalf: 45,
+  signaturesInReport: 2,
 };
 
 /** Minuto máximo que se acepta al escribir el minuto de una incidencia. */

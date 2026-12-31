@@ -29,6 +29,19 @@ export interface MatchCalendar {
   calendar_state: number;
   team_logo_local: string;
   team_logo_visit: string;
+  /** Horas del partido (UTC). Vacías hasta que ocurren. */
+  calendar_started_at?: string | null;
+  calendar_halftime_at?: string | null;
+  calendar_second_half_at?: string | null;
+  calendar_ended_at?: string | null;
+}
+
+/** Cuerpo de PUT /Match/clock: las cuatro horas conocidas hasta ahora. */
+export interface MatchClockPayload {
+  calendar_started_at: string | null;
+  calendar_halftime_at: string | null;
+  calendar_second_half_at: string | null;
+  calendar_ended_at: string | null;
 }
 
 /** Jugador en la planilla. data_match_pj = titular. */
@@ -55,11 +68,41 @@ export interface oMatchDetails {
   source: "web" | "app";
 }
 
+/** Cargo pendiente de un equipo (Tesorería). */
+export interface DebtItem {
+  payments_id: string;
+  concept: string;
+  date?: string | null;
+  amount: number;
+  pending: number;
+}
+
+/** Deuda de un equipo (solo vienen los que deben). */
+export interface TeamDebt {
+  team_id: string;
+  total_pending: number;
+  items: DebtItem[];
+}
+
 /** Respuesta de GET /Calendar/match-details-complete. */
 export interface oDataMatchComplete {
   oCalendar: MatchCalendar;
   detailsDataMatchPlayer: oDataMatchPlayer[];
   listMatchDetails: oMatchDetails[];
+  /** Deuda de los equipos del partido (opcional). */
+  debts?: TeamDebt[];
+}
+
+/** Un cobro registrado en la cancha (uno por cargo). */
+export interface CashPayment {
+  /** Guid creado en el teléfono: el backend ignora un repetido (reintentos sin señal). */
+  payment_client_id: string;
+  payments_id: string;
+  team_id: string;
+  calendar_id: string;
+  value: number;
+  /** ISO UTC. */
+  payment_date: string;
 }
 
 /** Jugador de GET /Player/list-all-player (solo los campos que usa la app). */
