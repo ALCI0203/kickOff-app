@@ -1,15 +1,16 @@
+import { Stack, router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Stack, router } from "expo-router";
-import Svg, { Circle, Path } from "react-native-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import BottomSheet from "../../../../components/common/BottomSheet";
 import Button from "../../../../components/common/Button";
 import ConfirmDialog from "../../../../components/common/ConfirmDialog";
-import TopProgressBar from "../../../../components/common/TopProgressBar";
 import EmptyState from "../../../../components/common/EmptyState";
+import TopProgressBar from "../../../../components/common/TopProgressBar";
 import { colors, fontSize, radius, spacing } from "../../../../config/theme";
+import { debtOf, formatMoney } from "../../domain/debts";
 import {
   buildTimeline,
   buildTimelineRows,
@@ -19,7 +20,6 @@ import {
   removalWarning,
   type TimelineEntry,
 } from "../../domain/liveMatch";
-import { debtOf, formatMoney } from "../../domain/debts";
 import { computeScore, fullName, type TeamSheet } from "../../domain/matchSheet";
 import { liveSyncOf, useMatchSheet } from "../../hooks/useMatchSheet";
 import EditEventSheet from "./EditEventSheet";
@@ -225,7 +225,7 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
               starters={match.local?.starters.length ?? 0}
               maxStarters={settings.playersOnField}
               onAction={(action) => openAction(calendar.team_local_id, action)}
-              debt={debtOf(match.debts, calendar.team_local_id)?.total_pending}
+              debt={debtOf(match.debts, calendar.team_local_id)?.payments_value}
               onDebt={() => openDebt(calendar.team_local_id)}
             />
             <TeamActions
@@ -235,7 +235,7 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
               starters={match.visit?.starters.length ?? 0}
               maxStarters={settings.playersOnField}
               onAction={(action) => openAction(calendar.team_visit_id, action)}
-              debt={debtOf(match.debts, calendar.team_visit_id)?.total_pending}
+              debt={debtOf(match.debts, calendar.team_visit_id)?.payments_value}
               onDebt={() => openDebt(calendar.team_visit_id)}
             />
           </View>
@@ -318,7 +318,7 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
                 <View style={styles.debtInfo}>
                   <Text style={styles.debtTeam} numberOfLines={1}>{team.name}</Text>
                   <Text style={styles.debtAmount}>
-                    Debe {formatMoney(debt.total_pending)} · {debt.items.length} {debt.items.length === 1 ? "cargo" : "cargos"}
+                    Debe {formatMoney(debt.payments_value)}
                   </Text>
                 </View>
                 <Pressable

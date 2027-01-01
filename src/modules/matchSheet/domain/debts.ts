@@ -1,5 +1,5 @@
 /** Deuda de los equipos y cobros en la cancha (lógica pura). */
-import type { CashPayment, TeamDebt } from "../interfaces/MatchSheet.interfaces";
+import type { CashPayment, oTeamDebt } from "../interfaces/MatchSheet.interfaces";
 import { newEventId } from "./matchSheet";
 
 /** "$25,00" (es-EC, dólares). Sin Intl, para que funcione igual en cualquier teléfono. */
@@ -17,8 +17,9 @@ export const parseMoney = (text: string): number => {
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-export const debtOf = (debts: TeamDebt[], teamId: string) =>
-  debts.find((debt) => debt.team_id === teamId && debt.total_pending > 0.004);
+/** Deuda del equipo, solo si debe algo. */
+export const debtOf = (debts: oTeamDebt[], teamId: string) =>
+  debts.find((debt) => debt.team_id === teamId && debt.payments_value > 0.004);
 
 /** Arma los cobros (uno por cargo) para lo que se paga ahora. */
 export function buildPayments(
@@ -39,17 +40,14 @@ export function buildPayments(
     }));
 }
 
-/** Descuenta lo cobrado de la deuda que se muestra en el teléfono. */
-export function applyPayments(debts: TeamDebt[], payments: CashPayment[]): TeamDebt[] {
+/** Descuenta del total lo cobrado en el teléfono que aún no llega al servidor. */
+export function applyPayments(debts: oTeamDebt[], payments: CashPayment[]): oTeamDebt[] {
   return debts
     .map((debt) => {
-      const items = debt.items.map((item) => {
-        const paid = payments
-          .filter((payment) => payment.payments_id === item.payments_id)
-          .reduce((sum, payment) => sum + payment.value, 0);
-        return { ...item, pending: round2(Math.max(0, item.pending - paid)) };
-      });
-      return { ...debt, items, total_pending: round2(items.reduce((sum, item) => sum + item.pending, 0)) };
+      const paid = payments
+        .filter((payment) => payment.team_id === debt.team_id)
+        .reduce((sum, payment) => sum + payment.value, 0);
+      return { ...debt, payments_value: round2(Math.max(0, debt.payments_value - paid)) };
     })
-    .filter((debt) => debt.total_pending > 0.004);
+    .filter((debt) => debt.payments_value > 0.004);
 }

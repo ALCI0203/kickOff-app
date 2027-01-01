@@ -6,9 +6,9 @@ import type {
   CashPayment,
   MatchCalendar,
   MatchClockPayload,
-  TeamDebt,
   oDataMatchPlayer,
   oMatchDetails,
+  oTeamDebt,
   TeamPlayerResponse,
 } from "../interfaces/MatchSheet.interfaces";
 import {
@@ -64,8 +64,8 @@ export interface StoredMatchSheet {
   close?: CloseState;
   /** Envío del cierre (firmas + POST /Match). */
   closeSync: SyncState;
-  /** Deuda de los equipos (ya descontado lo cobrado en el teléfono). */
-  debts: TeamDebt[];
+  /** Deuda de los equipos (oTeamDebt, tal como llega del backend). */
+  debts: oTeamDebt[];
   /** Cobros hechos en la cancha que aún no llegan al servidor. */
   paymentQueue: CashPayment[];
   paymentsSync: SyncState;
@@ -176,8 +176,7 @@ export const matchSheetRepository = {
       // El acta (observaciones, firmas) vive en el teléfono hasta que se envía.
       close: local?.close,
       closeSync: local?.closeSync ?? SYNCED,
-      // Con cobros sin enviar, se conserva la deuda del teléfono (ya descontada).
-      debts: local?.paymentQueue?.length ? local.debts : (complete.debts ?? []),
+      debts: complete.listTeamDebt ?? [],
       paymentQueue: local?.paymentQueue ?? [],
       paymentsSync: local?.paymentsSync ?? SYNCED,
       // Horas: lo no enviado del teléfono manda; si no, las del servidor; si no hay, las del teléfono;
@@ -190,6 +189,7 @@ export const matchSheetRepository = {
             ? { startedAt: new Date().toISOString(), estimated: true, startersAtStart: serverStarters }
             : undefined)),
     };
+    console.log("[deuda]", JSON.stringify(complete.listTeamDebt), JSON.stringify(sheet.debts));
     return sheet;
   },
 

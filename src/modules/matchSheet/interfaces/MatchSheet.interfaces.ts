@@ -1,6 +1,6 @@
 /**
  * Planilla del partido. Mismos nombres que la web y el backend
- * (oCalendar, oDataMatchPlayer, oMatchDetails, oDataMatchComplete).
+ * (oCalendar, oDataMatchPlayer, oMatchDetails, oDataMatchComplete, oTeamDebt, oDebtItem).
  */
 
 /** Datos del partido (oCalendar). */
@@ -65,23 +65,25 @@ export interface oMatchDetails {
   event_type: MatchEventType;
   event_minute: number | null;
   event_period: number;
+  /** Lo llena el backend; la app no lo envía. */
+  user_created_at?: string;
   source: "web" | "app";
 }
 
-/** Cargo pendiente de un equipo (Tesorería). */
-export interface DebtItem {
+/** Pago hecho por el equipo (oDebtItem). */
+export interface oDebtItem {
   payments_id: string;
-  concept: string;
-  date?: string | null;
-  amount: number;
-  pending: number;
+  cash_payments_observations: string;
+  cash_payments_date: string;
+  cash_payments_value: number;
+  pending: string;
 }
 
-/** Deuda de un equipo (solo vienen los que deben). */
-export interface TeamDebt {
+/** Deuda de un equipo (oTeamDebt). payments_value = total que debe. */
+export interface oTeamDebt {
   team_id: string;
-  total_pending: number;
-  items: DebtItem[];
+  payments_value: number;
+  listDebtItems: oDebtItem[];
 }
 
 /** Respuesta de GET /Calendar/match-details-complete. */
@@ -89,8 +91,7 @@ export interface oDataMatchComplete {
   oCalendar: MatchCalendar;
   detailsDataMatchPlayer: oDataMatchPlayer[];
   listMatchDetails: oMatchDetails[];
-  /** Deuda de los equipos del partido (opcional). */
-  debts?: TeamDebt[];
+  listTeamDebt: oTeamDebt[];
 }
 
 /** Un cobro registrado en la cancha (uno por cargo). */
