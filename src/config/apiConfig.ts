@@ -7,6 +7,7 @@ if (!API_BASE_URL) {
 const endpoints = {
   apiAuth: `${API_BASE_URL}/Auth`,
   apiCalendar: `${API_BASE_URL}/Calendar`,
+  apiCashPayments: `${API_BASE_URL}/CashPayments`,
   apiMatch: `${API_BASE_URL}/Match`,
   apiPlayer: `${API_BASE_URL}/Player`,
   apiPayments: `${API_BASE_URL}/Payments`,

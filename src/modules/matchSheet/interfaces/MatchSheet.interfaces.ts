@@ -70,7 +70,7 @@ export interface oMatchDetails {
   source: "web" | "app";
 }
 
-/** Pago hecho por el equipo (oDebtItem). */
+/** Abono hecho a un cargo (oDebtItem). */
 export interface oDebtItem {
   payments_id: string;
   cash_payments_observations: string;
@@ -79,11 +79,22 @@ export interface oDebtItem {
   pending: string;
 }
 
-/** Deuda de un equipo (oTeamDebt). payments_value = total que debe. */
+/** Cargo pendiente de un equipo (oTeamDebt). payments_value = valor del cargo; listDebtItems = sus abonos. */
 export interface oTeamDebt {
+  payments_id: string;
+  payments_observation: string;
   team_id: string;
   payments_value: number;
   listDebtItems: oDebtItem[];
+}
+
+/** Cuerpo de POST /CashPayments (oCashPayments). El backend genera cash_payments_id. */
+export interface oCashPayments {
+  cash_payments_id: string;
+  payments_id: string;
+  cash_payments_value: number;
+  cash_payments_date: string;
+  cash_payments_observations: string;
 }
 
 /** Respuesta de GET /Calendar/match-details-complete. */

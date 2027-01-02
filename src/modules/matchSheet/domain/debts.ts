@@ -1,6 +1,5 @@
 /** Deuda de los equipos y cobros en la cancha (lógica pura). */
-import type { CashPayment, oTeamDebt } from "../interfaces/MatchSheet.interfaces";
-import { newEventId } from "./matchSheet";
+import type { oTeamDebt } from "../interfaces/MatchSheet.interfaces";
 
 /** "$25,00" (es-EC, dólares). Sin Intl, para que funcione igual en cualquier teléfono. */
 export const formatMoney = (value: number): string => {
@@ -17,37 +16,40 @@ export const parseMoney = (text: string): number => {
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-/** Deuda del equipo, solo si debe algo. */
-export const debtOf = (debts: oTeamDebt[], teamId: string) =>
-  debts.find((debt) => debt.team_id === teamId && debt.payments_value > 0.004);
+/** Lo que falta pagar de un cargo: valor menos sus abonos. */
+export const pendingOf = (charge: oTeamDebt) =>
+  round2(
+    Math.max(0, charge.payments_value - (charge.listDebtItems ?? []).reduce((sum, item) => sum + item.cash_payments_value, 0)),
+  );
 
-/** Arma los cobros (uno por cargo) para lo que se paga ahora. */
-export function buildPayments(
-  calendarId: string,
-  teamId: string,
-  lines: { payments_id: string; value: number }[],
-): CashPayment[] {
-  const date = new Date().toISOString();
-  return lines
-    .filter((line) => line.value > 0)
-    .map((line) => ({
-      payment_client_id: newEventId(),
-      payments_id: line.payments_id,
-      team_id: teamId,
-      calendar_id: calendarId,
-      value: round2(line.value),
-      payment_date: date,
-    }));
-}
+/** Cargos del equipo que todavía tienen algo pendiente. */
+export const chargesOf = (debts: oTeamDebt[], teamId: string) =>
+  debts.filter((charge) => charge.team_id === teamId && pendingOf(charge) > 0.004);
 
-/** Descuenta del total lo cobrado en el teléfono que aún no llega al servidor. */
-export function applyPayments(debts: oTeamDebt[], payments: CashPayment[]): oTeamDebt[] {
-  return debts
-    .map((debt) => {
-      const paid = payments
-        .filter((payment) => payment.team_id === debt.team_id)
-        .reduce((sum, payment) => sum + payment.value, 0);
-      return { ...debt, payments_value: round2(Math.max(0, debt.payments_value - paid)) };
-    })
-    .filter((debt) => debt.payments_value > 0.004);
+/** Deuda total del equipo (suma de lo pendiente de sus cargos). 0 si no debe. */
+export const teamDebtTotal = (debts: oTeamDebt[], teamId: string) =>
+  round2(chargesOf(debts, teamId).reduce((sum, charge) => sum + pendingOf(charge), 0));
+
+/** Suma al cargo los abonos que el servidor ya aceptó, para ver la deuda al día sin volver a descargar. */
+export function addPayments(
+  debts: oTeamDebt[],
+  paid: { payments_id: string; value: number; date: string; observation: string }[],
+): oTeamDebt[] {
+  return debts.map((charge) => {
+    const mine = paid.filter((payment) => payment.payments_id === charge.payments_id);
+    if (!mine.length) return charge;
+    return {
+      ...charge,
+      listDebtItems: [
+        ...(charge.listDebtItems ?? []),
+        ...mine.map((payment) => ({
+          payments_id: payment.payments_id,
+          cash_payments_observations: payment.observation,
+          cash_payments_date: payment.date,
+          cash_payments_value: round2(payment.value),
+          pending: "",
+        })),
+      ],
+    };
+  });
 }

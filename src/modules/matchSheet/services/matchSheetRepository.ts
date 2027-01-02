@@ -189,7 +189,7 @@ export const matchSheetRepository = {
             ? { startedAt: new Date().toISOString(), estimated: true, startersAtStart: serverStarters }
             : undefined)),
     };
-    console.log("[deuda]", JSON.stringify(complete.listTeamDebt), JSON.stringify(sheet.debts));
+    // console.log("[deuda]", JSON.stringify(complete.listTeamDebt), JSON.stringify(sheet.debts));
     return sheet;
   },
 

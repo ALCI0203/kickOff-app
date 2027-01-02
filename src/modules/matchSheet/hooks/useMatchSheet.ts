@@ -1,8 +1,10 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import dayjs from "dayjs";
 import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { toApiError } from "../../../utils/errorAxios";
 import { MATCH_STATE } from "../../matches/domain/matchState";
+import { addPayments } from "../domain/debts";
 import {
   addLiveCard,
   addLiveGoal,
@@ -14,8 +16,6 @@ import {
   setLiveMinute,
   type LiveClock,
 } from "../domain/liveMatch";
-import { DEFAULT_MATCH_SHEET_SETTINGS, type MatchSheetSettings } from "../domain/matchSheet.config";
-import { applyPayments, buildPayments } from "../domain/debts";
 import {
   closeBlockReason,
   EMPTY_CLOSE,
@@ -30,7 +30,19 @@ import {
   type LineupChoice,
   type SheetState,
 } from "../domain/matchSheet";
+import { DEFAULT_MATCH_SHEET_SETTINGS, type MatchSheetSettings } from "../domain/matchSheet.config";
+import { postCashPaymentService } from "../services/matchSheet.service";
 import { matchSheetRepository, type StoredMatchSheet, type SyncState } from "../services/matchSheetRepository";
+
+/** Observación con la que queda el abono en Tesorería. */
+const CASH_OBSERVATION = "Cobro en cancha";
+
+export interface PayDebtResult {
+  /** Total que el servidor aceptó. */
+  paid: number;
+  /** Texto del error si algún cobro no se pudo registrar (los anteriores sí quedaron). */
+  error?: string;
+}
 
 /** Cambio local pendiente de enviar: suma uno al contador. */
 const markDraft = (sync: SyncState): SyncState => ({
@@ -400,22 +412,36 @@ export function useMatchSheet(
 
   /* ---------- Deuda y cobros ---------- */
 
-  /** Registra un cobro (pago completo o abono por cargo): se descuenta al instante y se envía. */
-  const registerPayment = useCallback(
-    (teamId: string, lines: { payments_id: string; value: number }[]) => {
-      const current = sheetRef.current;
-      if (!current) return;
-      const payments = buildPayments(current.calendarId, teamId, lines);
-      if (!payments.length) return;
-      commit({
-        ...current,
-        debts: applyPayments(current.debts, payments),
-        paymentQueue: [...current.paymentQueue, ...payments],
-        paymentsSync: markDraft(current.paymentsSync),
-      });
-      void sync();
+  /**
+   * Cobra en línea (necesita señal): un POST /CashPayments por cargo, de uno en uno.
+   * Lo aceptado se suma a los abonos del teléfono para ver la deuda al día.
+   */
+  const payDebt = useCallback(
+    async (lines: { payments_id: string; value: number }[]): Promise<PayDebtResult> => {
+      const date = dayjs().format("YYYY-MM-DDTHH:mm:ss");
+      const done: { payments_id: string; value: number; date: string; observation: string }[] = [];
+      let error: string | undefined;
+      for (const line of lines.filter((item) => item.value > 0)) {
+        try {
+          await postCashPaymentService({
+            cash_payments_id: "",
+            payments_id: line.payments_id,
+            cash_payments_value: line.value,
+            cash_payments_date: date,
+            cash_payments_observations: CASH_OBSERVATION,
+          });
+          done.push({ ...line, date, observation: CASH_OBSERVATION });
+        } catch (failure) {
+          const apiError = toApiError(failure);
+          error = apiError.status === null ? "Sin conexión: el cobro necesita señal." : apiError.message;
+          break;
+        }
+      }
+      const latest = sheetRef.current;
+      if (done.length && latest) commit({ ...latest, debts: addPayments(latest.debts, done) });
+      return { paid: Math.round(done.reduce((sum, item) => sum + item.value, 0) * 100) / 100, error };
     },
-    [commit, sync],
+    [commit],
   );
 
   /* ---------- Acta ---------- */
@@ -535,7 +561,7 @@ export function useMatchSheet(
     isLive: status === MATCH_STATE.LIVE && !closed,
     closed,
     debts: sheet?.debts ?? [],
-    registerPayment,
+    payDebt,
     close: sheet?.close ?? EMPTY_CLOSE,
     updateClose,
     saveSignature,

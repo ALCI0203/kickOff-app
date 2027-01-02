@@ -10,7 +10,7 @@ import ConfirmDialog from "../../../../components/common/ConfirmDialog";
 import EmptyState from "../../../../components/common/EmptyState";
 import TopProgressBar from "../../../../components/common/TopProgressBar";
 import { colors, fontSize, radius, spacing } from "../../../../config/theme";
-import { debtOf, formatMoney } from "../../domain/debts";
+import { chargesOf, formatMoney, teamDebtTotal } from "../../domain/debts";
 import {
   buildTimeline,
   buildTimelineRows,
@@ -225,7 +225,7 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
               starters={match.local?.starters.length ?? 0}
               maxStarters={settings.playersOnField}
               onAction={(action) => openAction(calendar.team_local_id, action)}
-              debt={debtOf(match.debts, calendar.team_local_id)?.payments_value}
+              debt={teamDebtTotal(match.debts, calendar.team_local_id) || undefined}
               onDebt={() => openDebt(calendar.team_local_id)}
             />
             <TeamActions
@@ -235,7 +235,7 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
               starters={match.visit?.starters.length ?? 0}
               maxStarters={settings.playersOnField}
               onAction={(action) => openAction(calendar.team_visit_id, action)}
-              debt={debtOf(match.debts, calendar.team_visit_id)?.payments_value}
+              debt={teamDebtTotal(match.debts, calendar.team_visit_id) || undefined}
               onDebt={() => openDebt(calendar.team_visit_id)}
             />
           </View>
@@ -311,14 +311,15 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
             { id: calendar.team_local_id, name: calendar.team_local_name },
             { id: calendar.team_visit_id, name: calendar.team_visit_name },
           ].map((team) => {
-            const debt = debtOf(match.debts, team.id);
-            if (!debt) return null;
+            const total = teamDebtTotal(match.debts, team.id);
+            if (!total) return null;
+            const count = chargesOf(match.debts, team.id).length;
             return (
               <View key={team.id} style={styles.debtRow}>
                 <View style={styles.debtInfo}>
                   <Text style={styles.debtTeam} numberOfLines={1}>{team.name}</Text>
                   <Text style={styles.debtAmount}>
-                    Debe {formatMoney(debt.payments_value)}
+                    Debe {formatMoney(total)} · {count} {count === 1 ? "cargo" : "cargos"}
                   </Text>
                 </View>
                 <Pressable
@@ -346,7 +347,11 @@ export default function LiveScreen({ calendarId }: { calendarId: string }) {
           match.endFirstHalf();
           setConfirm(null);
           // Aviso de deuda al terminar el 1er tiempo (para cobrar en el entretiempo).
-          if (match.debts.length) setDebtNotice(true);
+          if (
+            teamDebtTotal(match.debts, calendar.team_local_id) ||
+            teamDebtTotal(match.debts, calendar.team_visit_id)
+          )
+            setDebtNotice(true);
         }}
         onCancel={() => setConfirm(null)}
       />

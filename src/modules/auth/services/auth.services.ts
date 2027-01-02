@@ -4,7 +4,6 @@ import type { oAuth, oAuthIn, oListInit } from "../interfaces/Auth.interfaces";
 import { extractLoginToken } from "./tokenStorage";
 
 export const getListLeagueService = async (credentials: oAuthIn) => {
-  console.log(credentials)
   const response = await api.post<oListInit[]>(`${endpoints.apiAuth}/auth-in`, credentials);
   return response.data;
 };
